@@ -65,14 +65,14 @@ class Booth {
   }
   card() {
     const r = this.result; const place = this.day.placeOf(r); const best = this.day.above(r); $('call').classList.remove('show');
-    say('kicker', !r.homes ? 'The wires won this time' : place === 1 ? 'The best shift of the day!' : `${nth(place)} best shift today`); say('total', r.homes); say('unit', r.homes === 1 ? 'home lit' : 'homes lit');
-    say('where', best ? `${best.name} is next: ${best.homes === r.homes ? 'the same homes, fewer moves' : `${homes(best.homes - r.homes)} more`}.` : this.day.players ? `Nobody lit more than you.` : 'The first shift of the day.');
+    const first = !this.day.players; say('kicker', !r.homes ? 'The wires won this time' : first ? 'First on duty today' : place === 1 ? 'The best shift of the day!' : `${nth(place)} best shift today`); say('total', r.homes); say('unit', r.homes === 1 ? 'home lit' : 'homes lit');
+    say('where', best ? `${best.name} is next: ${best.homes === r.homes ? 'the same homes, fewer moves' : `${homes(best.homes - r.homes)} more`}.` : first ? 'This is the number to beat.' : `${this.day.board[0].name} had ${homes(this.day.board[0].homes)}.`);
     $('skills').replaceChildren(...skills(r).map((q) => { const d = document.createElement('div'); const n = document.createElement('span'); n.textContent = q.name; const i = document.createElement('i'); i.style.setProperty('--v', `${q.score}%`); const b = document.createElement('b'); b.textContent = q.score; d.append(n, i, b); return d; }));
     say('tip', r.tip); this.letters = ''; this.slots(); $('card').hidden = false; this.show('card');
   }
   save() {
-    if (this.phase !== 'card') return; $('card').hidden = true; const from = this.day.homes; const name = clean(this.letters); this.day.add(name, this.result); const n = this.result.homes; this.own = [from % TOWN, (from % TOWN) + n];
-    this.town.set(from % TOWN); this.show('bye'); this.sound.sfx('cheer'); const b = $('bye'); b.firstElementChild.textContent = n ? `${name} lit ${homes(n)}` : 'Tomorrow, then'; b.lastElementChild.textContent = this.townLine(); b.hidden = false; this.behind = []; this.wall();
+    if (this.phase !== 'card') return; $('card').hidden = true; const from = this.day.homes; const name = clean(this.letters); this.day.add(name, this.result); const n = this.result.homes; this.own = [from % TOWN, (from % TOWN) + n]; this.shown = false;
+    this.town.set(from % TOWN, 0, true); this.show('bye'); this.sound.sfx('cheer'); const b = $('bye'); b.firstElementChild.textContent = n ? `${name} lit ${homes(n)}` : 'Tomorrow, then'; b.lastElementChild.textContent = this.townLine(); b.hidden = false; this.behind = []; this.wall();
   }
   townLine() { const { day } = this; if (!day.homes) return `The town is dark. ${TOWN.toLocaleString('en')} homes are waiting.`; const full = Math.floor(day.homes / TOWN); return `${(day.homes % TOWN).toLocaleString('en')} of ${TOWN.toLocaleString('en')} homes in the ${full ? `${nth(full + 1)} ` : ''}town have light`; }
 
@@ -127,7 +127,7 @@ class Booth {
     else if (p === 'work') { st.dawn = (1 - shift.left / SHIFT) ** 2 * 0.75; st.stars = 1 - st.dawn; this.hud(); if (what === 'over') this.over(); else if (idle > IDLE.work) this.attract(); else { if (this.k < 2 && idle > 2.2 && st.drag < 0) st.hint = this.street.knot(); else if (idle > 7 && st.drag < 0) st.hint = this.street.knot(); if (this.k < 2 && this.gone > 60) $('say').classList.toggle('show', idle > 3); } } else if (p === 'walk') {
       const rest = WALK * (1 - HOLD); const k = Math.max(0, Math.min(1, (this.clock - WALK * HOLD) / rest)); if (k > 0 && !this.slid) this.slide(); if (this.slid) { const w = innerWidth; const x = ease(k) * w; $('past').style.transform = `translateX(${-x}px)`; $('street').style.transform = `translateX(${w - x}px)`; }
       if (what === 'next') { if (!this.slid) this.slide(); this.clearPast(); shift.arrive(this.street.nw); this.work(); }
-    } else if (p === 'over') { st.dawn = Math.min(1, st.dawn + dt * 0.4); if (this.clock > 1.9) this.card(); } else if (p === 'card') { if (idle > IDLE.card) this.save(); } else if (p === 'bye') { if (this.clock > 0.7) this.town.set(this.own[0], this.own[1] - this.own[0]); if (this.clock > 5.5 + Math.min(2.5, (this.own[1] - this.own[0]) * 0.05)) this.attract(); }
+    } else if (p === 'over') { st.dawn = Math.min(1, st.dawn + dt * 0.4); if (this.clock > 1.9) this.card(); } else if (p === 'card') { if (idle > IDLE.card) this.save(); } else if (p === 'bye') { const n = this.own[1] - this.own[0]; if (this.clock > 0.7 && !this.shown) { this.shown = true; this.town.set(this.own[0], n); } else if (this.shown && this.town.maybe && !this.town.pops.length) this.town.set(this.own[1]); if (this.clock > 5.5 + Math.min(2.5, (this.own[1] - this.own[0]) * 0.05)) this.attract(); }
     if (now - this.told > 0.1 && (this.phase === 'work' || this.phase === 'walk')) { this.told = now; this.tell(); }
     const gear = this.hold.tick(now); $('gear').style.setProperty('--progress', `${gear * 100}%`); if (gear === 1) { this.hold.release(); $('booth').showModal(); }
     if (this.phase === 'bye') this.town.draw(dt, { blocks: this.day.blocks, own: this.own, party: this.day.homes > 0 && this.day.homes % TOWN < this.own[1] - this.own[0] }); else { scene.draw(st); this.extras(dt); }
@@ -153,7 +153,7 @@ class Booth {
 /** The second screen: the whole town. Lights that the player on duty brings back flicker until the shift is over. */
 class Board {
   constructor() {
-    this.town = new Town($('town'), TOWN); this.date = today(); this.day = new Day(storage, this.date); this.live = null; this.last = seconds(); this.town.resize(); this.wall(); this.town.set(this.day.homes % TOWN);
+    this.town = new Town($('town'), TOWN, 0.27); this.date = today(); this.day = new Day(storage, this.date); this.live = null; this.last = seconds(); this.town.resize(); this.wall(); this.town.set(this.day.homes % TOWN, 0, true);
     if (wire) wire.onmessage = ({ data }) => { if (data.rows) { this.date = data.date; this.day = new Day(null, data.date, data.rows); this.wall(); if (data.phase === 'bye') this.party = seconds() + (this.day.homes % TOWN < (this.day.blocks[0]?.homes ?? 0) ? 14 : 0); } this.live = ['work', 'walk', 'over', 'card'].includes(data.phase) ? { ...data, got: seconds() } : null; };
     requestAnimationFrame(() => this.frame());
   }

@@ -1,0 +1,11 @@
+// Pictures of single moments, without playing there: the town at several hours, the card, the second screen.
+import { launch } from './browser.mjs';
+import { mkdir } from 'node:fs/promises';
+await mkdir('publish', { recursive: true }); const b = await launch(); const errors = []; const D = '2027-01-13';
+const rows = (n, seed = 3) => { const out = []; let s = seed; const r = (k) => { s = (s * 16807) % 2147483647; return s % k; }; const L = 'ABCDEFGHIJKLMNOPRSTUVWZ'; for (let i = 0; i < n; i++) { const h = 9 + r(26); out.push([L[r(23)] + L[r(23)] + L[r(23)], h, 2 + Math.floor(h / 5), Math.round(h * (0.8 + r(12) / 10))]); } return out; };
+const open = async (query, players, size = { width: 1920, height: 1080 }) => { const c = await b.newContext({ viewport: size }); await c.addInitScript(([d, r]) => { try { localStorage.setItem('night-shift/1', JSON.stringify({ date: d, rows: r })); } catch { /* */ } }, [D, rows(players)]); const p = await c.newPage(); p.on('pageerror', (e) => errors.push(e.message)); await p.goto(`file://${process.cwd()}/dist/index.html?dev&day=${D}${query}`); await p.waitForSelector('html[data-ready]'); return p; };
+for (const n of [0, 12, 30, 44]) { const p = await open('&board=1', n); await p.waitForTimeout(3800); await p.screenshot({ path: `publish/town-${n}.png` }); }
+const p = await open('', 12); await p.waitForTimeout(2300); await p.screenshot({ path: 'publish/attract.png' });
+await p.evaluate(() => { const g = window.game; g.begin(); g.shift.begin(2); g.result = { homes: 23, streets: 6, moves: 31, look: 1.3, fastest: 4.2, pace: 15.3, tip: 'Clean work. Pull the outer boxes wide first, then the middle sorts itself out.' }; g.card(); g.letter('A'); g.letter('B'); }); await p.waitForTimeout(700); await p.screenshot({ path: 'publish/card.png' }); await p.evaluate(() => { window.game.letter('I'); window.game.save(); }); await p.waitForTimeout(1600); await p.screenshot({ path: 'publish/bye-1.png' }); await p.waitForTimeout(2600); await p.screenshot({ path: 'publish/bye-2.png' });
+for (const [n, w, h] of [['tall', 768, 1024], ['wide', 2560, 1080], ['laptop', 1366, 768]]) { const q = await open('', 12, { width: w, height: h }); await q.waitForTimeout(1500); await q.screenshot({ path: `publish/size-${n}.png` }); }
+console.log('errors', errors); await b.close();

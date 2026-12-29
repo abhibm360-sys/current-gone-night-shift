@@ -1,36 +1,11 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { skills } from '../src/core/skills.js';
+import { Shift } from '../src/core/shift.js';
 
-describe('skills', () => {
-  it('empty shift', () => {
-    const res = { look: 0, homes: 0, moves: 0, pace: 0 };
-    const s = skills(res);
-    assert.strictEqual(s.Eye.score, 0);
-    assert.strictEqual(s.Plan.score, 0);
-    assert.strictEqual(s.Hand.score, 0);
-  });
-
-  it('Eye line', () => {
-    assert.strictEqual(skills({ look: 0.5 }).Eye.score, 100);
-    assert.strictEqual(skills({ look: 4 }).Eye.score, 10);
-    assert.strictEqual(skills({ look: 2.25 }).Eye.score, 55); // Middle
-  });
-
-  it('Plan line', () => {
-    // 0.7 moves/homes => 100
-    // 3 moves/homes => 10
-    // moves/homes = moves/10
-    assert.strictEqual(skills({ homes: 10, moves: 7 }).Plan.score, 100);
-    assert.strictEqual(skills({ homes: 10, moves: 30 }).Plan.score, 10);
-    assert.strictEqual(skills({ homes: 10, moves: 18.5 }).Plan.score, 55); // Middle (0.7+3)/2 = 1.85
-  });
-
-  it('Hand line', () => {
-    // 24+ homes/min => 100
-    // 0 homes/min => 0
-    assert.strictEqual(skills({ pace: 24 }).Hand.score, 100);
-    assert.strictEqual(skills({ pace: 0 }).Hand.score, 0);
-    assert.strictEqual(skills({ pace: 12 }).Hand.score, 50); // Middle
-  });
-});
+const base = { homes: 10, moves: 10, look: 1, pace: 10 }; const score = (k, change) => skills({ ...base, ...change })[k].score;
+test('names and order', () => assert.deepEqual(skills(base).map((s) => s.name), ['Eye', 'Plan', 'Hand']));
+test('Eye: half a second is perfect, four seconds are slow', () => assert.deepEqual([0, 0.5, 2.25, 4, 60].map((look) => score(0, { look })), [100, 100, 55, 10, 10]));
+test('Plan: moves for one home', () => assert.deepEqual([0, 7, 18.5, 30, 300].map((moves) => score(1, { moves })), [100, 100, 55, 10, 10]));
+test('Hand: homes per minute', () => assert.deepEqual([0, 12, 24, 90].map((pace) => score(2, { pace })), [0, 50, 100, 100]));
+test('a shift in which nothing happened', () => assert.deepEqual(skills(new Shift().result()).map((s) => s.score), [0, 0, 0]));

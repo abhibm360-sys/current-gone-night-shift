@@ -1,127 +1,42 @@
-export const TOWN = 1500;
-export const BOARD = 10;
-
-const RUDE = ['ASS','CUM','FAG','FUC','FUK','FUX','JEW','KKK','KYS','NIG','SEX','TIT','WTF','COK','DIK','GAY','NZI','SHT','PUS','VAG','CNT','DIE'];
-
-export function clean(name) {
-  let cleaned = (name || '').toUpperCase().replace(/[^A-Z]/g, '').substring(0, 3);
-  if (!cleaned || RUDE.includes(cleaned)) return 'YOU';
-  return cleaned;
-}
-
+// Everything that happened at the booth today. The only real data is one row per player; the rest is computed from the rows,
+// so the list, the town and the number of homes can never disagree. Nothing leaves this browser.
 import { better } from './shift.js';
 
+export const TOWN = 1000; // homes in one town; the second screen shows them
+export const BOARD = 10;
+const BLOCKS = 12; // names over the roofs: more would hide the houses
+const KEY = 'night-shift/1';
+const RUDE = ['ASS', 'CUM', 'FAG', 'FUC', 'FUK', 'FUX', 'JEW', 'KKK', 'KYS', 'NIG', 'SEX', 'TIT', 'WTF', 'COK', 'DIK', 'GAY', 'NZI', 'SHT', 'PUS', 'VAG', 'CNT', 'DIE'];
+
+/** The three letters a player typed, fit for a big screen. */
+export function clean(name) { const n = String(name ?? '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3); return !n || RUDE.includes(n) ? 'YOU' : n; }
+
+const count = (v) => Number.isInteger(v) && v >= 0 && v < 1e5;
+const good = (r) => Array.isArray(r) && r.length === 4 && typeof r[0] === 'string' && r.slice(1).every(count);
+const entry = (r, i) => ({ name: r[0], homes: r[1], streets: r[2], moves: r[3], n: i + 1 });
+
 export class Day {
+  /** @param store something like localStorage; when it is missing, full or damaged the day goes on in memory */
   constructor(store, date, rows = null) {
-    this.store = store;
-    this.date = date;
-    this._rows = [];
-    if (rows) {
-      this._rows = JSON.parse(JSON.stringify(rows));
-    } else if (store) {
-      try {
-        const data = JSON.parse(store.getItem('night-shift/1') || '{}');
-        if (data.date === date && Array.isArray(data.rows)) {
-          this._rows = data.rows.filter(row => Array.isArray(row) && row.length === 4 && typeof row[0] === 'string' && typeof row[1] === 'number' && typeof row[2] === 'number' && typeof row[3] === 'number' && row[1] >= 0 && row[2] >= 0 && row[3] >= 0);
-        }
-      } catch (e) {
-        // Ignored
-      }
-    }
-    this._compute();
+    this.store = store; this.date = date; this.list = [];
+    this.take(rows ?? this.read()); this.compute();
   }
-
-  _compute() {
-    this._players = this._rows.length;
-    this._homes = this._rows.reduce((sum, row) => sum + row[1], 0);
-    this._board = [...this._rows].map((row, i) => ({ name: row[0], homes: row[1], streets: row[2], moves: row[3], n: i + 1 }))
-      .sort((a, b) => better(a, b) || (a.n - b.n))
-      .slice(0, BOARD);
-      
-    this._blocks = [];
-    let homesBefore = 0;
-    const presentTown = Math.floor(this._homes / TOWN);
-    const startOfPresentTown = presentTown * TOWN;
-
-    for (let i = 0; i < this._rows.length; i++) {
-        const row = this._rows[i];
-        const homes = row[1];
-        if (homes > 0) {
-            const start = Math.max(homesBefore, startOfPresentTown);
-            const end = Math.min(homesBefore + homes - 1, startOfPresentTown + TOWN - 1);
-            
-            if (start <= end) {
-                this._blocks.push({
-                    name: row[0],
-                    from: start - startOfPresentTown,
-                    homes: end - start + 1
-                });
-            }
-        }
-        homesBefore += homes;
-    }
-    this._blocks = this._blocks.reverse().slice(0, 12);
+  read() { try { const o = JSON.parse(this.store?.getItem(KEY) || 'null'); return o?.date === this.date && Array.isArray(o.rows) ? o.rows : []; } catch { return []; } }
+  take(rows) { this.list = rows.filter(good).map(([name, ...n]) => [clean(name), ...n]); }
+  save() { try { this.store?.setItem(KEY, JSON.stringify({ date: this.date, rows: this.list })); } catch { /* full or forbidden: the day goes on */ } }
+  /** Once per change, because the screens ask for these in every picture. */
+  compute() {
+    this.players = this.list.length; this.homes = this.list.reduce((s, r) => s + r[1], 0);
+    this.ranked = this.list.map(entry).sort((a, b) => better(a, b) || a.n - b.n); this.board = this.ranked.slice(0, BOARD);
+    const start = Math.floor(this.homes / TOWN) * TOWN; let before = this.homes; this.blocks = [];
+    for (let i = this.list.length - 1; i >= 0 && before > start && this.blocks.length < BLOCKS; i--) { const [name, n] = this.list[i]; const from = Math.max(start, before - n); if (n) this.blocks.push({ name, from: from - start, homes: before - from }); before -= n; }
   }
-
-  rows() {
-    return JSON.parse(JSON.stringify(this._rows));
-  }
-
-  get players() { return this._players; }
-  get homes() { return this._homes; }
-  get board() { return this._board; }
-  get blocks() { return this._blocks; }
-
-  placeOf(result) {
-    let place = 1;
-    for (const row of this._rows) {
-        if (better({homes: row[1], streets: row[2], moves: row[3]}, result) < 0) {
-            place++;
-        }
-    }
-    return place;
-  }
-
-  above(result) {
-    let best = null;
-    for (const row of this._rows) {
-        const entry = {name: row[0], homes: row[1], streets: row[2], moves: row[3]};
-        if (better(entry, result) < 0) {
-            if (!best || better(entry, best) < 0) {
-                best = entry;
-            }
-        }
-    }
-    return best;
-  }
-
-  add(name, result) {
-    const row = [clean(name), result.homes, result.streets, result.moves];
-    this._rows.push(row);
-    this._compute();
-    if (this.store) {
-      try {
-        this.store.setItem('night-shift/1', JSON.stringify({date: this.date, rows: this._rows}));
-      } catch (e) {
-        // Ignored
-      }
-    }
-    return this.placeOf({homes: row[1], streets: row[2], moves: row[3]});
-  }
-
-  clear() {
-    this._rows = [];
-    this._compute();
-    if (this.store) {
-      try {
-        this.store.removeItem('night-shift/1');
-      } catch (e) {
-        // Ignored
-      }
-    }
-  }
-
-  csv() {
-    return 'player,name,homes,streets,moves\n' + this._rows.map((row, i) => `${i + 1},${row[0]},${row[1]},${row[2]},${row[3]}`).join('\n') + '\n';
-  }
+  rows() { return this.list.map((r) => r.slice()); }
+  /** The place a result would get. Whoever was there first stays in front on a tie. */
+  placeOf(result) { const i = this.ranked.findIndex((e) => better(result, e) < 0); return (i < 0 ? this.ranked.length : i) + 1; }
+  /** Whoever stands right in front of that place, or null. */
+  above(result) { return this.ranked[this.placeOf(result) - 2] ?? null; }
+  add(name, { homes, streets, moves }) { const place = this.placeOf({ homes, streets, moves }); this.list.push([clean(name), homes, streets, moves]); this.compute(); this.save(); return place; }
+  clear() { this.list = []; this.compute(); this.save(); }
+  csv() { return `player,name,homes,streets,moves\n${this.list.map((r, i) => `${i + 1},${r.join(',')}\n`).join('')}`; }
 }

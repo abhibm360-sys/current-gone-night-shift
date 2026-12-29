@@ -18,7 +18,7 @@ export function plan() {
     const row = (from, to, real) => { for (let x = from; x < to;) {
       const cols = 2 + Math.floor(rnd() * 3); const floors = k === 6 ? 3 + Math.floor(rnd() * 3) : 2 + Math.floor(rnd() * 2.6); const w = (cols * 1.75 + 0.9) * r.u; const h = (floors * 2.15 + 0.9) * r.u; const y = r.y + hill(x + w / 2) + rnd() * 7; const wins = [];
       if (real) for (let f = 0; f < floors; f++) for (let c = 0; c < cols; c++) wins.push([x + (0.9 + c * 1.75) * r.u, y - h + (0.8 + f * 2.15) * r.u, r.u * 0.95, r.u * 1.2]);
-      houses.push({ row: k, x, y, w, h, u: r.u, wins, wall: WALLS[k], roof: Math.floor(rnd() * 4), coat: COATS[Math.floor(rnd() * COATS.length)] });
+      houses.push({ row: k, real, x, y, w, h, u: r.u, wins, wall: WALLS[k], roof: Math.floor(rnd() * 4), coat: COATS[Math.floor(rnd() * COATS.length)] });
       x += w + r.u * (rnd() < 0.12 ? 1.8 : rnd() * 0.3);
     } };
     row(cx - half, Math.min(1590, cx + half), true); if (k > 3) { row(cx - half - 700, cx - half - 40, false); row(cx + half + 60, cx + half + 1100, false); } // more houses at both ends for wide screens
@@ -46,21 +46,22 @@ export class Town {
 
   /** The town with the lights it has. Drawn once, and again when more homes have light. */
   paint() {
-    const b = this.back || mk(this.cv.width, this.cv.height); const c = b.getContext('2d'); const share = this.lit / this.size; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; let g = c.createLinearGradient(0, 0, 0, b.height); g.addColorStop(0, '#070920'); g.addColorStop(0.42, '#161a48'); g.addColorStop(0.72, '#43367a'); g.addColorStop(1, '#241f52'); c.fillStyle = g; c.fillRect(0, 0, b.width, b.height); this.world(c);
+    const b = this.back || mk(this.cv.width, this.cv.height); const c = b.getContext('2d'); const share = this.lit / this.size; const all = share >= 1; this.shown = all ? this.wins.length : this.lit; // the last player also lights the few windows left over
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; let g = c.createLinearGradient(0, 0, 0, b.height); g.addColorStop(0, '#070920'); g.addColorStop(0.42, '#161a48'); g.addColorStop(0.72, '#43367a'); g.addColorStop(1, '#241f52'); c.fillStyle = g; c.fillRect(0, 0, b.width, b.height); this.world(c);
     const rnd = dice(5); for (let i = 0; i < 300; i++) { c.globalAlpha = 0.25 + rnd() * 0.6; c.fillStyle = ['#fff', '#cfe0ff', '#ffe9c4'][i % 3]; const s = 0.8 + rnd() ** 4 * 2; c.fillRect(-600 + rnd() * 2800, -500 + rnd() * 820, s, s); } c.globalAlpha = 1;
     c.fillStyle = '#f4efe0'; c.beginPath(); c.arc(250, 218, 32, 0, TAU); c.fill(); c.fillStyle = 'rgba(190,186,190,.45)'; for (const [x, y, r] of [[241, 210, 7], [262, 228, 5], [258, 204, 3]]) { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); }
     c.fillStyle = '#242861'; c.beginPath(); c.moveTo(-700, 640); c.quadraticCurveTo(120, 330, 780, 262); c.quadraticCurveTo(1440, 330, 2300, 640); c.lineTo(2300, 900); c.lineTo(-700, 900); c.fill();
     // the temple tower on the hilltop, and the tank everybody complains about
     c.fillStyle = '#282c69'; for (let q = 0; q < 7; q++) c.fillRect(724 + q * 7, 262 - q * 17, 112 - q * 14, 18); c.beginPath(); c.arc(780, 145, 6, 0, TAU); c.fill(); c.fillRect(1030, 218, 52, 30); c.fillRect(1037, 246, 5, 60); c.fillRect(1070, 246, 5, 60);
     if (share > 0) { g = c.createRadialGradient(780, 560, 60, 780, 560, 1000); g.addColorStop(0, `rgba(255,170,80,${0.05 + share * 0.3})`); g.addColorStop(1, 'rgba(255,150,70,0)'); c.fillStyle = g; c.fillRect(-700, -300, 3000, 1200); }
-    for (const h of this.houses) this.house(c, h, h.wins.length ? Math.max(0, Math.min(1, (this.lit - h.first) / h.wins.length)) : 0);
+    for (const h of this.houses) this.house(c, h, h.wins.length ? Math.max(0, Math.min(1, (this.shown - h.first) / h.wins.length)) : all && h.real ? 1 : 0);
     g = c.createLinearGradient(0, SHORE, 0, 900); g.addColorStop(0, '#0e1136'); g.addColorStop(1, '#1d1c4e'); c.fillStyle = g; c.fillRect(-900, SHORE, 4000, 200); this.back = b; this.drawn = this.lit;
   }
   house(c, h, on) { // colour comes back with the light
     const top = h.y - h.h; const roof = () => { if (h.roof === 0) { c.beginPath(); c.moveTo(h.x - h.u * 0.3, top); c.lineTo(h.x + h.w / 2, top - h.u * 1.4); c.lineTo(h.x + h.w + h.u * 0.3, top); c.fill(); } else if (h.roof === 1) c.fillRect(h.x + h.w * 0.6, top - h.u, h.u * 1.5, h.u); else if (h.roof === 2) { c.fillRect(h.x + h.w * 0.3, top - h.u * 1.5, 1.6, h.u * 1.5); c.fillRect(h.x + h.w * 0.3 - h.u * 0.4, top - h.u * 1.4, h.u * 0.8, 1.4); } };
     c.fillStyle = h.wall; c.fillRect(h.x, top, h.w, h.h + 60); roof(); if (on) { c.globalAlpha = 0.25 + on * 0.5; c.fillStyle = h.coat; c.fillRect(h.x, top, h.w, h.h + 60); roof(); c.globalAlpha = 1; }
     c.fillStyle = on ? 'rgba(255,240,200,.3)' : 'rgba(150,160,240,.16)'; c.fillRect(h.x, top, h.w, h.u * 0.24); c.fillStyle = 'rgba(5,6,28,.28)'; c.fillRect(h.x + h.w - h.u * 0.32, top, h.u * 0.32, h.h + 60);
-    h.wins.forEach((q, k) => { const lit = h.first + k < this.lit; if (lit) { const r = h.u * 1.9; c.globalAlpha = 0.34; c.drawImage(this.glow, q[0] + q[2] / 2 - r, q[1] + q[3] / 2 - r, r * 2, r * 2); c.globalAlpha = 1; } c.fillStyle = lit ? this.wins[h.first + k].c : '#0c0f33'; c.fillRect(q[0], q[1], q[2], q[3]); });
+    h.wins.forEach((q, k) => { const lit = h.first + k < this.shown; if (lit) { const r = h.u * 1.9; c.globalAlpha = 0.34; c.drawImage(this.glow, q[0] + q[2] / 2 - r, q[1] + q[3] / 2 - r, r * 2, r * 2); c.globalAlpha = 1; } c.fillStyle = lit ? this.wins[h.first + k].c : '#0c0f33'; c.fillRect(q[0], q[1], q[2], q[3]); });
   }
 
   /** How many homes have light, and how many more a player is bringing back at this moment. */

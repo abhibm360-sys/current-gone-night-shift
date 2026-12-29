@@ -16,7 +16,6 @@ export class Shift {
     this.streetWorkTimes = [];
     this.currentStreetWorkTime = 0;
     this.walkLeft = WALK;
-    this.firstStreet = true;
     this.hasGrabbedInStreet = false;
     this.streetStartTime = 0;
     this.overReturned = false;
@@ -70,6 +69,7 @@ export class Shift {
   }
 
   drop(travelled) {
+    if (this.phase !== 'work') return;
     if (travelled > 6) {
       this.moves++;
     }
@@ -88,6 +88,7 @@ export class Shift {
     this.homesFinished += this.currentTotal;
     this.streetWorkTimes.push(this.currentStreetWorkTime);
     this.currentStreetWorkTime = 0;
+    this.currentLit = 0;
     this.phase = 'walk';
     this.walkLeft = WALK;
     this.nextReturned = false;
@@ -95,7 +96,7 @@ export class Shift {
   }
 
   arrive(total) {
-    if (this.phase !== 'walk') return;
+    if (this.phase !== 'walk' || !this.nextReturned) return;
     this.phase = 'work';
     this.currentTotal = total;
     this.currentLit = 0;
@@ -109,7 +110,7 @@ export class Shift {
       : 0;
     const fastest = this.streetWorkTimes.length > 0 ? Math.min(...this.streetWorkTimes) : null;
     const workDone = this.totalSeconds - this.left;
-    const pace = workDone > 0 ? (this.homesFinished / (workDone / 60)) : 0;
+    const pace = workDone > 0 ? (this.homes / (workDone / 60)) : 0;
     
     let tip = '';
     if (this.streets === 0) {

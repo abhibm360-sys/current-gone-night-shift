@@ -1,24 +1,64 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { Shift, SHIFT, WALK, better } from '../src/core/shift.js';
 
-describe('Shift', () => {
-  it('a full shift: three streets finished, the clock runs out in the fourth', () => {
+test('a full shift: three streets finished, the clock runs out in the fourth', () => {
     const shift = new Shift();
     shift.begin(10);
     shift.lit(10);
     shift.finish(); // 1
+    shift.tick(WALK);
     shift.arrive(5);
     shift.lit(5);
     shift.finish(); // 2
+    shift.tick(WALK);
     shift.arrive(8);
     shift.lit(8);
     shift.finish(); // 3
+    shift.tick(WALK);
     shift.arrive(4);
     shift.tick(90); // Should end
     assert.strictEqual(shift.phase, 'over');
     assert.strictEqual(shift.streets, 3);
     assert.strictEqual(shift.homes, 23); // 10+5+8
+  });
+
+  it('during the walk, homes does not count the lit homes of the finished street', () => {
+    const shift = new Shift();
+    shift.begin(10);
+    shift.lit(10);
+    shift.finish(); // phase 'walk'
+    assert.strictEqual(shift.homes, 10);
+  });
+
+  it('drop() only counts moves in work phase', () => {
+    const shift = new Shift();
+    shift.begin(10);
+    shift.lit(10);
+    shift.finish(); // phase 'walk'
+    shift.drop(10);
+    assert.strictEqual(shift.moves, 0);
+  });
+
+  it('arrive() does not work before next is returned', () => {
+    const shift = new Shift();
+    shift.begin(10);
+    shift.lit(10);
+    shift.finish(); // phase 'walk'
+    shift.arrive(5); // should be ignored
+    assert.strictEqual(shift.phase, 'walk');
+    assert.strictEqual(shift.currentTotal, 10); // Still old total
+  });
+
+  it('arrive() works after next is returned', () => {
+    const shift = new Shift();
+    shift.begin(10);
+    shift.lit(10);
+    shift.finish(); // phase 'walk'
+    shift.tick(1); // triggers 'next'
+    shift.arrive(5); // should work
+    assert.strictEqual(shift.phase, 'work');
+    assert.strictEqual(shift.currentTotal, 5);
   });
 
   it('the work clock stands still during the walk', () => {
@@ -115,17 +155,9 @@ describe('Shift', () => {
     const s2 = new Shift();
     s2.begin(10);
     s2.grab();
-    s2.drop(10);
-    s2.drop(10);
-    s2.drop(10);
+    for(let i=0; i<30; i++) s2.drop(10);
     s2.lit(10);
     s2.finish();
-    // 3 moves, 1 street, 10 homes. 3/1 > 2.4 * 10/1 => 3 > 24 False. Need more moves.
-    // Wait, moves per finished street > 2.4 * homes per finished street
-    // 3 moves / 1 street = 3. 2.4 * (10 homes / 1 street) = 24. 3 is not > 24.
-    // Needs moves > 2.4 * homes.
-    // 30 moves, 1 street, 10 homes. 30/1 > 2.4 * 10/1 => 30 > 24. True.
-    for(let i=0; i<27; i++) s2.drop(10);
     assert.ok(s2.result().tip.includes('You moved the same boxes'));
 
     // 3. look > 2.5
@@ -141,10 +173,9 @@ describe('Shift', () => {
     const s4 = new Shift();
     s4.begin(10);
     s4.grab();
+    for(let i=0; i<17; i++) s4.drop(10);
     s4.lit(10);
     s4.finish();
-    // moves / homes = 0/10 < 1.6. Need more moves.
-    for(let i=0; i<17; i++) s4.drop(10);
     assert.ok(s4.result().tip.includes('You grab at once'));
     
     // 5. Clean work

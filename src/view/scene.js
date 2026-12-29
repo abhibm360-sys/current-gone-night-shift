@@ -11,7 +11,7 @@ const mix = (a, b, k) => a + (b - a) * k;
 
 export class Scene {
   constructor(canvas) {
-    this.cv = canvas; this.c = canvas.getContext('2d'); this.sparks = []; this.flies = []; this.t = 0; this.glow = []; this.swing = []; this.stars = [];
+    this.cv = canvas; this.c = canvas.getContext('2d'); this.sparks = []; this.flies = []; this.t = 0; this.glow = []; this.swing = []; this.stars = []; this.top = 0; this.right = 0;
     for (let i = 0; i < 230; i++) this.stars.push({ x: hash(i), y: hash(i + 500) ** 1.35, s: 0.6 + hash(i + 900) ** 4 * 2.6, p: hash(i + 77) * TAU, c: ['#fff', '#cfe0ff', '#ffe9c4'][i % 3] });
     this.g = mk(256, 256); const g = this.g.getContext('2d'); const r = g.createRadialGradient(128, 128, 0, 128, 128, 128); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.62)'); r.addColorStop(0.7, 'rgba(255,255,255,.16)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256);
     this.w = this.g; this.warm = this.tint('#ffb14a'); this.cool = this.tint('#8fb4ff'); this.hot = this.tint('#ff6a3c');
@@ -22,7 +22,7 @@ export class Scene {
   resize() {
     const r = this.cv.getBoundingClientRect(); const d = Math.min(window.devicePixelRatio || 1, 2, 2200 / Math.max(r.width, 1));
     this.cv.width = Math.max(2, Math.round(r.width * d)); this.cv.height = Math.max(2, Math.round(r.height * d)); this.dpr = d; this.cw = r.width; this.ch = r.height;
-    const s = Math.min(this.cv.width / W, this.cv.height / H); this.s = s; this.ox = (this.cv.width - W * s) / 2; const spare = this.cv.height - H * s; this.oy = spare * 0.62;
+    const aw = this.cv.width * (1 - this.right); const top = this.cv.height * this.top; const ah = this.cv.height - top; const s = Math.min(aw / W, ah / H); this.s = s; this.ox = (aw - W * s) / 2; this.oy = top + (ah - H * s) * 0.62;
     this.x0 = -this.ox / s; this.x1 = (this.cv.width - this.ox) / s; this.y0 = -this.oy / s; this.y1 = (this.cv.height - this.oy) / s;
     this.k = Math.max(1, Math.min(1.9, 0.6 / (s / d))); // thicker wires and bigger boxes on small screens
     if (this.street) this.paint();
@@ -31,6 +31,9 @@ export class Scene {
   toWorld(px, py) { const r = this.cv.getBoundingClientRect(); return [((px - r.left) * this.dpr - this.ox) / this.s, ((py - r.top) * this.dpr - this.oy) / this.s]; }
 
   setStreet(street, index) { this.street = street; this.index = index; this.glow = street.wins.map(() => 0); this.swing = street.edges.map(() => ({ a: 0, v: 0 })); this.flow = street.edges.map(() => 0); this.sparks = []; this.paint(); }
+
+  /** Keep a strip at the top and one at the right free for words. */
+  room(top, right) { if (top === this.top && right === this.right) return; this.top = top; this.right = right; this.resize(); }
 
   world(c) { c.setTransform(this.s, 0, 0, this.s, this.ox, this.oy); }
 
@@ -63,13 +66,14 @@ export class Scene {
     for (let i = 0; i < n; i++) { const on = lit[i] && !st.dead && !(st.mute && st.mute.has(i)); this.glow[i] += ((on ? 1 : 0) - this.glow[i]) * (1 - Math.exp(-dt * (on ? 7 : 11))); sum += this.glow[i]; }
     const bright = sum / n; this.bright = bright;
     c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.drawImage(this.sky, 0, 0);
+    if (st.dawn > 0.01) { const g = c.createLinearGradient(0, 0, 0, this.oy + GROUND * s); g.addColorStop(0, '#3d5aa8'); g.addColorStop(0.5, '#c98bb0'); g.addColorStop(1, '#ffc27a'); c.globalAlpha = st.dawn; c.fillStyle = g; c.fillRect(0, 0, w, h); c.globalAlpha = 1; }
     // stars come out when the street is dark
     const sa = (st.rain ? 0.12 : 1) * mix(1, 0.3, bright) * (st.stars ?? 1); for (const q of this.stars) { const tw = 0.62 + 0.38 * Math.sin(t * 1.7 + q.p); c.globalAlpha = clamp(sa * tw * (q.s > 1.6 ? 1 : 0.75)); c.fillStyle = q.c; const r = q.s * s * 1.25 * (st.stars > 1 ? 1.25 : 1); c.fillRect(q.x * w, q.y * (this.oy + 430 * s), r, r); }
     if (st.stars > 1.02) this.milky(st.stars - 1);
     c.globalAlpha = 1; this.world(c);
     if (!st.rain) { const mx = mix(this.x0, this.x1, 0.87); const my = Math.max(this.y0 + 86, 92 - (this.oy / s) * 0.45); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.5; c.drawImage(this.cool, mx - 150, my - 150, 300, 300); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; dot(c, mx, my, 33, '#f4efe0'); dot(c, mx - 9, my - 7, 7, 'rgba(190,186,190,.5)'); dot(c, mx + 11, my + 9, 5, 'rgba(190,186,190,.45)'); dot(c, mx + 7, my - 14, 3, 'rgba(190,186,190,.45)'); }
     c.globalAlpha = 0.5; for (let i = 0; i < 5; i++) { const span = this.x1 - this.x0 + 700; const x = this.x0 - 350 + ((i * 397 + t * (5 + i * 1.6) * (st.rain ? 5 : 1)) % span); const y = this.y0 + 60 + i * 47; c.fillStyle = st.rain ? 'rgba(38,40,78,.9)' : 'rgba(64,62,124,.42)'; for (let k = 0; k < 5; k++) { c.beginPath(); c.ellipse(x + k * 46, y + Math.sin(k * 1.7 + i) * 9, 58 - Math.abs(k - 2) * 12, 17 - Math.abs(k - 2) * 3, 0, 0, TAU); c.fill(); } } c.globalAlpha = 1;
-    c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(this.dark, 0, 0);
+    c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(this.dark, 0, 0); if (st.dawn > 0.01) { c.globalAlpha = st.dawn * 0.42; c.drawImage(this.full, 0, 0); c.globalAlpha = 1; }
     // give the colours back around every lit window
     const l = this.light; l.setTransform(1, 0, 0, 1, 0, 0); l.globalCompositeOperation = 'source-over'; l.globalAlpha = 1; l.clearRect(0, 0, w, h); this.world(l);
     const pulse = st.dead ? 0 : Math.max(0, 1 - ((st.beat % 4) / 4) * 1.6) * 0.1;

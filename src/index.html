@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Current Gone! Night Shift</title>
+<meta name="description" content="The power is out and you are on duty. Ninety seconds to untangle the wires and bring the light back to as many homes as you can.">
+<meta name="theme-color" content="#0b0e2b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23141845'/%3E%3Cpath d='M18 4 8 18h7l-2 10 11-15h-7z' fill='%23ffc94d'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-phase="attract">
+<canvas id="town" aria-label="The town at night. Every lit window is a home somebody brought back today."></canvas>
+<canvas id="past" aria-hidden="true"></canvas>
+<canvas id="street" aria-label="A street at night. Drag the junction boxes until no wires touch."></canvas>
+<header id="title"><h1>Current Gone! <span>Night Shift</span></h1><p>The power is out and you are on duty. How many homes can you light in ninety seconds?</p></header>
+<div id="hud" aria-hidden="true"><div id="clock"><b>90</b><i></i></div><div id="homes"><b>0</b><span>homes lit</span></div></div>
+<p id="say" role="status"></p>
+<p id="call" aria-hidden="true"></p>
+<p id="start"><span>Grab any box to start</span></p>
+<section id="card" hidden>
+  <div id="left"><p id="kicker"></p><h2><b id="total"></b> <span id="unit"></span></h2><p id="where"></p><div id="skills"></div><p id="tip"></p></div>
+  <div id="sign"><h3>Whose homes are these?</h3><div id="slots"><span></span><span></span><span></span></div><div id="keys"></div><button id="save" type="button">Light up the town</button></div>
+</section>
+<p id="bye" hidden><b></b><span></span></p>
+<aside id="wall"><p id="brand">Current Gone! <span>Night Shift</span></p><h2>Best shifts today</h2><ol id="best"></ol><p id="count"></p><div id="live"><b id="live-homes"></b><i id="live-clock"></i></div></aside>
+<button id="gear" type="button" aria-label="Booth settings">Booth</button>
+<dialog id="booth"><h2>Booth settings</h2>
+  <label><input id="sound" type="checkbox" checked> Sound</label>
+  <button id="open" type="button">Open the town on a second screen</button>
+  <button id="full" type="button">Full screen</button>
+  <button id="csv" type="button">Save today's shifts as a file</button>
+  <button id="wipe" type="button">Switch the town off and start again</button>
+  <button id="close" type="button">Back to the game</button>
+</dialog>
+<noscript>This game needs JavaScript.</noscript>
+<script src="game.js"></script>
+</body>
+</html>

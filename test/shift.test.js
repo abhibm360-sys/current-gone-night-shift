@@ -2,208 +2,47 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Shift, SHIFT, WALK, better } from '../src/core/shift.js';
 
-test('a full shift: three streets finished, the clock runs out in the fourth', () => {
-    const shift = new Shift();
-    shift.begin(10);
-    shift.lit(10);
-    shift.finish(); // 1
-    shift.tick(WALK);
-    shift.arrive(5);
-    shift.lit(5);
-    shift.finish(); // 2
-    shift.tick(WALK);
-    shift.arrive(8);
-    shift.lit(8);
-    shift.finish(); // 3
-    shift.tick(WALK);
-    shift.arrive(4);
-    shift.tick(90); // Should end
-    assert.strictEqual(shift.phase, 'over');
-    assert.strictEqual(shift.streets, 3);
-    assert.strictEqual(shift.homes, 23); // 10+5+8
-  });
+const copy = (s) => JSON.parse(JSON.stringify(s));
+/** Repairs the present street in a given time with a given number of moves, and walks on. */
+const street = (s, seconds, moves, next, look = 0) => { s.tick(look); s.grab(); s.tick(seconds - look); for (let i = 0; i < moves; i++) s.drop(50); s.lit(s.here); assert.ok(s.finish()); assert.equal(s.tick(WALK), 'next'); s.arrive(next); };
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
 
-  it('during the walk, homes does not count the lit homes of the finished street', () => {
-    const shift = new Shift();
-    shift.begin(10);
-    shift.lit(10);
-    shift.finish(); // phase 'walk'
-    assert.strictEqual(shift.homes, 10);
-  });
-
-  it('drop() only counts moves in work phase', () => {
-    const shift = new Shift();
-    shift.begin(10);
-    shift.lit(10);
-    shift.finish(); // phase 'walk'
-    shift.drop(10);
-    assert.strictEqual(shift.moves, 0);
-  });
-
-  it('arrive() does not work before next is returned', () => {
-    const shift = new Shift();
-    shift.begin(10);
-    shift.lit(10);
-    shift.finish(); // phase 'walk'
-    shift.arrive(5); // should be ignored
-    assert.strictEqual(shift.phase, 'walk');
-    assert.strictEqual(shift.currentTotal, 10); // Still old total
-  });
-
-  it('arrive() works after next is returned', () => {
-    const shift = new Shift();
-    shift.begin(10);
-    shift.lit(10);
-    shift.finish(); // phase 'walk'
-    shift.tick(1); // triggers 'next'
-    shift.arrive(5); // should work
-    assert.strictEqual(shift.phase, 'work');
-    assert.strictEqual(shift.currentTotal, 5);
-  });
-
-  it('the work clock stands still during the walk', () => {
-    const shift = new Shift();
-    shift.begin(10);
-    shift.tick(10);
-    assert.strictEqual(shift.left, 80);
-    shift.lit(10);
-    shift.finish();
-    shift.tick(5); // walk
-    assert.strictEqual(shift.left, 80);
-  });
-
-  it('over and next come exactly once', () => {
-    const shift = new Shift();
-    shift.begin(10);
-    assert.strictEqual(shift.tick(100), 'over'); // Once
-    assert.strictEqual(shift.tick(10), null); // Again null
-
-    const shift2 = new Shift();
-    shift2.begin(10);
-    shift2.lit(10);
-    shift2.finish(); // walk
-    assert.strictEqual(shift2.tick(1), 'next'); // First call returns next
-    assert.strictEqual(shift2.tick(1), null); // Second call returns null
-  });
-
-  it('a dt of 1000 in work ends the shift', () => {
-    const shift = new Shift();
-    shift.begin(10);
-    shift.tick(1000);
-    assert.strictEqual(shift.left, 0);
-    assert.strictEqual(shift.phase, 'over');
-  });
-
-  it('finish is refused when not every home is lit or wrong phase', () => {
-    const shift = new Shift();
-    assert.strictEqual(shift.finish(), false); // ready
-    shift.begin(10);
-    shift.lit(5);
-    assert.strictEqual(shift.finish(), false); // not all lit
-    shift.lit(10);
-    shift.finish();
-    assert.strictEqual(shift.finish(), false); // walk
-    shift.phase = 'over';
-    assert.strictEqual(shift.finish(), false);
-  });
-
-  it('a grab without movement is no move', () => {
-    const shift = new Shift();
-    shift.begin(10);
-    shift.grab();
-    shift.drop(1);
-    assert.strictEqual(shift.moves, 0);
-    shift.drop(10);
-    assert.strictEqual(shift.moves, 1);
-  });
-
-  it('lights that go out again no longer count in homes', () => {
-    const shift = new Shift();
-    shift.begin(10);
-    shift.lit(5);
-    assert.strictEqual(shift.homes, 5);
-    shift.lit(2);
-    assert.strictEqual(shift.homes, 2);
-  });
-
-  it('calls in the wrong phase change nothing', () => {
-    const shift = new Shift();
-    const copy = JSON.parse(JSON.stringify(shift));
-    shift.grab();
-    shift.arrive(10);
-    shift.lit(10);
-    // Deep comparison
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(shift)), copy);
-  });
-
-  it('result on a fresh Shift does not throw', () => {
-    const shift = new Shift();
-    const res = shift.result();
-    assert.strictEqual(isNaN(res.homes), false);
-    assert.strictEqual(isNaN(res.streets), false);
-    assert.strictEqual(isNaN(res.moves), false);
-    assert.strictEqual(isNaN(res.look), false);
-    assert.strictEqual(isNaN(res.pace), false);
-  });
-
-  it('each of the five tips can be reached', () => {
-    // 1. no streets finished
-    const s1 = new Shift();
-    assert.ok(s1.result().tip.includes('Start with the box'));
-    
-    // 2. moves/streets > 2.4 * homes/streets
-    const s2 = new Shift();
-    s2.begin(10);
-    s2.grab();
-    for(let i=0; i<30; i++) s2.drop(10);
-    s2.lit(10);
-    s2.finish();
-    assert.ok(s2.result().tip.includes('You moved the same boxes'));
-
-    // 3. look > 2.5
-    const s3 = new Shift();
-    s3.begin(10);
-    s3.tick(3);
-    s3.grab();
-    s3.lit(10);
-    s3.finish();
-    assert.ok(s3.result().tip.includes('You think first'));
-
-    // 4. look < 0.5 and moves/homes > 1.6
-    const s4 = new Shift();
-    s4.begin(10);
-    s4.grab();
-    for(let i=0; i<17; i++) s4.drop(10);
-    s4.lit(10);
-    s4.finish();
-    assert.ok(s4.result().tip.includes('You grab at once'));
-    
-    // 5. Clean work
-    const s5 = new Shift();
-    s5.begin(10);
-    s5.grab();
-    s5.lit(10);
-    s5.finish();
-    assert.ok(s5.result().tip.includes('Clean work'));
-  });
-
-  it('better: sorts a list of six results correctly', () => {
-    const list = [
-      { homes: 10, moves: 5, streets: 1 },
-      { homes: 10, moves: 2, streets: 1 }, // better (fewer moves)
-      { homes: 10, moves: 2, streets: 2 }, // better (more streets)
-      { homes: 15, moves: 5, streets: 1 }, // better (more homes)
-      { homes: 10, moves: 5, streets: 1 }, // tie
-      { homes: 5, moves: 5, streets: 1 },
-    ];
-    list.sort(better);
-    assert.strictEqual(list[0].homes, 15);
-    assert.strictEqual(list[1].homes, 10);
-    assert.strictEqual(list[1].streets, 2);
-    assert.strictEqual(list[2].homes, 10);
-    assert.strictEqual(list[2].moves, 2);
-    assert.strictEqual(list[3].homes, 10);
-    assert.strictEqual(list[4].homes, 10);
-    assert.strictEqual(list[5].homes, 5);
-  });
+test('a full shift that ends in the fourth street with some homes lit', () => {
+  const s = new Shift(); s.begin(2); street(s, 5, 2, 3, 1); street(s, 10, 4, 3, 2); street(s, 15, 3, 4, 3);
+  assert.equal(s.homes, 8); s.tick(2); s.grab(); s.drop(80); s.lit(3); assert.equal(s.homes, 11); assert.equal(s.tick(58), 'over');
+  const r = s.result(); assert.equal(s.left, 0); assert.equal(s.phase, 'over'); assert.equal(r.homes, 11); assert.equal(r.streets, 3); assert.equal(r.moves, 10); near(r.look, 2); near(r.fastest, 5); near(r.pace, (11 / SHIFT) * 60);
+});
+test('the homes of a finished street are counted once, also during the walk', () => {
+  const s = new Shift(); s.begin(4); s.lit(4); assert.equal(s.homes, 4); s.finish(); assert.equal(s.homes, 4); s.tick(WALK); assert.equal(s.homes, 4); s.arrive(5); assert.equal(s.homes, 4);
+});
+test('the work clock stands still during the walk, however long a frame takes', () => {
+  const s = new Shift(); s.begin(2); s.tick(10); s.lit(2); s.finish(); assert.equal(s.tick(5), 'next'); assert.equal(s.left, SHIFT - 10); s.arrive(3); assert.equal(s.left, SHIFT - 10);
+});
+test('over and next come exactly once', () => {
+  const s = new Shift(); s.begin(2); s.lit(2); s.finish(); assert.equal(s.tick(WALK / 2), null); assert.equal(s.tick(WALK), 'next'); assert.equal(s.tick(WALK), null); assert.equal(s.phase, 'walk');
+  s.arrive(3); assert.equal(s.tick(1000), 'over'); assert.equal(s.tick(1000), null); assert.equal(s.left, 0);
+});
+test('a street is finished only when every home is lit', () => { const s = new Shift(); s.begin(3); s.lit(2); assert.equal(s.finish(), false); assert.equal(s.phase, 'work'); s.lit(3); assert.equal(s.finish(), true); });
+test('a touch without movement is no move, and only the first grab ends the look', () => {
+  const s = new Shift(); s.begin(3); s.tick(1); s.grab(); s.drop(6); assert.equal(s.moves, 0); s.tick(4); s.grab(); s.drop(6.1); assert.equal(s.moves, 1); near(s.result().look, 1);
+});
+test('a light that goes out again no longer counts', () => { const s = new Shift(); s.begin(5); s.lit(4); s.lit(1); assert.equal(s.homes, 1); });
+test('calls in the wrong phase change nothing', () => {
+  const phases = {
+    ready: [() => new Shift(), ['grab', 'drop', 'lit', 'finish', 'arrive']],
+    work: [() => { const s = new Shift(); s.begin(3); return s; }, ['begin', 'arrive', 'finish']],
+    walk: [() => { const s = new Shift(); s.begin(3); s.lit(3); s.finish(); return s; }, ['begin', 'grab', 'drop', 'lit', 'finish', 'arrive']],
+    there: [() => { const s = new Shift(); s.begin(3); s.lit(3); s.finish(); s.tick(9); return s; }, ['begin', 'grab', 'drop', 'lit', 'finish']],
+    over: [() => { const s = new Shift(); s.begin(3); s.lit(1); s.tick(99); return s; }, ['begin', 'grab', 'drop', 'lit', 'finish', 'arrive']],
+  };
+  for (const [name, [make, calls]] of Object.entries(phases)) for (const call of calls) { const s = make(); const before = copy(s); s[call](50); assert.deepEqual(copy(s), before, `${call} in ${name}`); }
+});
+test('a shift in which nothing happened has a result without NaN', () => { for (const s of [new Shift(), (() => { const q = new Shift(); q.begin(2); q.tick(99); return q; })()]) { const r = s.result(); for (const k of ['homes', 'streets', 'moves', 'look', 'pace']) assert.equal(r[k], 0, k); assert.equal(r.fastest, null); assert.match(r.tip, /^Start with/); } });
+test('every tip can be reached', () => {
+  const tip = (moves, look) => { const s = new Shift(); s.begin(5); street(s, 8, moves, 5, look); return s.result().tip; };
+  assert.match(tip(13, 1), /again and again/); assert.match(tip(5, 3), /^You think first/); assert.match(tip(9, 0.2), /^You grab at once/); assert.match(tip(5, 1), /^Clean work/); assert.match(tip(9, 1), /^Clean work/);
+});
+test('the list of the day: more homes, then fewer moves, then more streets', () => {
+  const r = (homes, moves, streets) => ({ homes, moves, streets }); const list = [r(10, 5, 1), r(10, 2, 1), r(10, 2, 2), r(15, 9, 1), r(5, 1, 1), r(10, 5, 1)];
+  assert.deepEqual(list.sort(better).map((q) => [q.homes, q.moves, q.streets]), [[15, 9, 1], [10, 2, 2], [10, 2, 1], [10, 5, 1], [10, 5, 1], [5, 1, 1]]); assert.equal(better(r(1, 1, 1), r(1, 1, 1)), 0);
 });

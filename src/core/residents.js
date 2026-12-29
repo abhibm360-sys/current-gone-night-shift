@@ -1,0 +1,20 @@
+// Everyone who lives on the street, and the sound their window brings back.
+export const RESIDENTS = {
+  fan: 'the ceiling fan',
+  radio: "Grandfather's radio",
+  cooker: 'the pressure cooker',
+  harmonium: 'harmonium practice',
+  tabla: 'tabla homework',
+  sitar: 'the sitar teacher',
+  bell: 'evening prayers',
+  sewing: 'the night tailor',
+  game: 'one more level',
+  pump: 'the water pump',
+  carrom: 'the carrom final',
+  mixie: 'the mixer grinder',
+  tumblers: 'washing up',
+  music: "the baby's mobile",
+  dancer: 'dance practice',
+  snore: 'Uncle, asleep',
+  tv: 'the nine o’clock serial',
+};

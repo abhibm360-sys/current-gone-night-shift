@@ -21,7 +21,7 @@ const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2);
 const nth = (n) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
 const homes = (n) => `${n} ${n === 1 ? 'home' : 'homes'}`;
 
-const IDLE = { work: 14, card: 40 }; // seconds without a touch before the booth takes over again
+const IDLE = { work: 14, card: 40, booth: 60 }; // seconds without a touch before the booth takes over again
 const INTRO = { lit: 0.7, tangle: 0.75, go: 1.75 }; // the street as it was, the click, the wires fall together
 const HOLD = 0.34; // of the walk: a moment to enjoy the finished street before it slides away
 const CHOIR = 4; // finished streets keep humming along: this many of their sounds stay
@@ -133,7 +133,7 @@ class Booth {
       if (what === 'next') { if (!this.slid) this.slide(); this.clearPast(); shift.arrive(this.street.nw); this.work(); }
     } else if (p === 'over') { st.dawn = Math.min(1, st.dawn + dt * 0.4); if (this.clock > 1.9) this.card(); } else if (p === 'card') { if (idle > IDLE.card) this.save(); } else if (p === 'bye') { const n = this.own[1] - this.own[0]; if (this.clock > 0.7 && !this.shown) { this.shown = true; this.town.set(this.own[0], n); } else if (this.shown && this.town.maybe && !this.town.pops.length) this.town.set(this.own[1]); if (this.clock > 5.5 + Math.min(2.5, (this.own[1] - this.own[0]) * 0.05)) this.attract(); }
     if (now - this.told > 0.1 && (this.phase === 'work' || this.phase === 'walk')) { this.told = now; this.tell(); }
-    const gear = this.hold.tick(now); $('gear').style.setProperty('--progress', `${gear * 100}%`); if (gear === 1) { this.hold.release(); $('booth').showModal(); }
+    const gear = this.hold.tick(now); $('gear').style.setProperty('--progress', `${gear * 100}%`); if (gear === 1) { this.hold.release(); this.served = now; $('booth').showModal(); } else if ($('booth').open && now - this.served > IDLE.booth) $('booth').close(); // nobody stands behind settings that were left open
     if (this.phase === 'bye') this.town.draw(dt, { blocks: this.full ? [{ name: this.day.rows().pop()[0], from: this.own[0], homes: this.own[1] - this.own[0] }] : this.day.blocks, own: this.own, party: this.full }); else { scene.draw(st); this.extras(dt); }
   }
   introStep() { // the street as it was a minute ago, then the click
@@ -177,7 +177,7 @@ async function boot() {
     const cv = $('street'); cv.addEventListener('pointerdown', (e) => { e.preventDefault(); game.press(e); }); cv.addEventListener('pointermove', (e) => game.move(e)); cv.addEventListener('pointerup', (e) => game.drop(e)); cv.addEventListener('pointercancel', (e) => game.drop(e)); cv.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('keydown', (e) => { if (game.phase !== 'card') return; if (/^[a-z]$/i.test(e.key)) game.letter(e.key.toUpperCase()); else if (e.key === 'Backspace') game.rub(); else if (e.key === 'Enter' && document.activeElement !== $('save')) game.save(); });
     document.addEventListener('visibilitychange', () => game.sound.set({ hush: document.hidden }));
-    const box = $('booth'); const gear = $('gear'); const off = () => game.hold.release(); gear.onpointerdown = (e) => { e.preventDefault(); game.hold.press(seconds()); }; gear.onpointerup = gear.onpointerleave = gear.onpointercancel = gear.onkeyup = gear.onblur = off; gear.oncontextmenu = (e) => e.preventDefault(); gear.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); game.hold.press(seconds()); } };
+    const box = $('booth'); for (const what of ['pointerdown', 'change']) box.addEventListener(what, () => { game.served = seconds(); }); const gear = $('gear'); const off = () => game.hold.release(); gear.onpointerdown = (e) => { e.preventDefault(); game.hold.press(seconds()); }; gear.onpointerup = gear.onpointerleave = gear.onpointercancel = gear.onkeyup = gear.onblur = off; gear.oncontextmenu = (e) => e.preventDefault(); gear.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); game.hold.press(seconds()); } };
     $('close').onclick = () => box.close(); $('sound').onchange = (e) => { game.sound.unlock(); game.sound.set({ on: e.target.checked }); };
     $('open').onclick = () => { const u = new URL(location.href); u.searchParams.set('board', '1'); window.open(u, 'night-shift-town', 'popup,width=1280,height=720'); };
     $('full').onclick = () => { box.close(); (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); };

@@ -46,7 +46,7 @@ One of four was worth having, and it would have hit every booth on its second da
 
 ## What the tests of a whole day found
 
-`tools/soak.mjs` sends players through the booth in fast motion. After about 80 players the browser tab died. The memory of the script was small and steady, but every street was painted on four new full-size pictures, and the browser gives up such pictures late. Now four sheets are used again for every street.
+`tools/soak.mjs` sends players through the booth in fast motion. After about 80 players the browser tab died, with a small and steady memory in the script. The first suspect was the painting: every street came on four new full-size pictures. They are used again now, and the tab still died. Switching off one part after the other led to the sound, and from there to the test itself: it played the sounds of a whole day in ten minutes, the sound engine fell behind, and the unplayed sounds piled up. At normal speed nothing is left over (six cheers at once, again and again: 207 MB before and after). The test now runs without sound, and it prints the memory of the whole page, not only of the script.
 
 `tools/trouble.mjs` holds the other cases: a second hand that grabs while the first one is dragging, a hand that grabs before the street stands still, an hour of sleep in the middle of a shift, a browser that forbids storage.
 

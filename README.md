@@ -60,6 +60,8 @@ tools/      build, a real-mouse round, the booth tests, pictures
 | `node tools/loud.mjs` | measures the music from the second street to the fourteenth |
 | `node tools/pictures.mjs` | pictures of the town at different hours, the card, other screen sizes |
 
+The last booth test: 200 players, about seven hours of booth time, 26 of them gone in the middle of a shift, no errors, the longest visit 155 seconds, the memory of the page level at about 300 MB.
+
 For testing, `?day=2027-01-13` opens the streets of another day and `?board=1` opens the town.
 
 ## Where it comes from

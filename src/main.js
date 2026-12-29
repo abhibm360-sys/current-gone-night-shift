@@ -37,31 +37,32 @@ class Booth {
 
   // ---- phases
   attract() {
-    if (today() !== this.date) { this.date = today(); this.day = new Day(storage, this.date); }
-    this.shift = null; this.letters = ''; $('card').hidden = $('bye').hidden = true; $('say').classList.remove('show'); $('call').classList.remove('show'); this.pops = []; this.behind = []; Object.assign(this.st, { dead: false, dawn: 0, drag: -1, near: -1, hint: -1, stars: 1 });
+    this.newDay(); this.shift = null; this.finger = null; this.early = null; this.letters = ''; $('card').hidden = $('bye').hidden = true; $('say').classList.remove('show'); $('call').classList.remove('show'); this.pops = []; this.behind = []; Object.assign(this.st, { dead: false, dawn: 0, drag: -1, near: -1, hint: -1, stars: 1 });
     this.scene.room(0.2, 0.265); this.show('attract'); this.wall(); this.demoStreet(); this.clearPast();
   }
+  /** The laptop may run through the night: the first player of the morning starts an empty list. */
+  newDay() { if (today() === this.date) return; this.date = today(); this.day = new Day(storage, this.date); this.wall(); this.tell(); }
   /** The booth plays by itself, on streets that nobody will meet in a shift. */
-  demoStreet() { const level = streetAt(`${this.date} demo`, 2 + (this.demo++ % 5)); this.put(level); this.hand = { i: -1, t: -0.9, from: null, left: level.sol.map((_, i) => i) }; }
+  demoStreet() { this.newDay(); const level = streetAt(`${this.date} demo`, 2 + (this.demo++ % 5)); this.put(level); this.hand = { i: -1, t: -0.9, from: null, left: level.sol.map((_, i) => i) }; }
   put(level) { this.street = new Street(level); this.scene.setStreet(this.street, level.song); this.prev = { hits: new Map(this.street.hits.map((q) => [q.key, q])), lit: this.street.lit.slice() }; this.st.shake = []; this.st.drag = this.st.near = this.st.hint = -1; }
   begin() {
-    this.shift = new Shift(); this.k = 0; this.behind = []; this.scene.room(0.1, 0); const level = streetAt(this.date, 0); this.put(level); this.at(level.sol, level.sol, 1); this.st.dead = false; this.beat = false; this.show('intro'); this.hud(); this.lights();
+    this.newDay(); this.shift = new Shift(); this.k = 0; this.behind = []; this.scene.room(0.1, 0); const level = streetAt(this.date, 0); this.put(level); this.at(level.sol, level.sol, 1); this.st.dead = false; this.beat = false; this.show('intro'); this.hud(); this.lights();
     say('say', 'Drag the boxes. When no wire touches another, the light comes back.');
   }
   /** Every box somewhere on its way from one place to another. */
   at(from, to, k) { from.forEach((p, i) => { const n = this.street.first + i; this.street.pos[n][0] = p[0] + (to[i][0] - p[0]) * k; this.street.pos[n][1] = p[1] + (to[i][1] - p[1]) * k - Math.sin(k * Math.PI) * 50; }); this.street.check(); }
-  work() { this.show('work'); this.st.dead = false; this.prev = { hits: new Map(this.street.hits.map((q) => [q.key, q])), lit: this.street.lit.slice() }; this.shift.lit(this.street.lit.filter(Boolean).length); this.lights(); this.hud(); if (this.k < 2) $('say').classList.add('show'); }
+  work() { this.show('work'); this.st.dead = false; this.prev = { hits: new Map(this.street.hits.map((q) => [q.key, q])), lit: this.street.lit.slice() }; this.shift.lit(this.street.lit.filter(Boolean).length); this.lights(); this.hud(); if (this.k < 2) $('say').classList.add('show'); if (this.early) { const e = this.early; this.early = null; this.press(e); } }
   finishStreet() {
     if (!this.shift.finish()) return; this.st.drag = this.st.near = this.st.hint = -1; this.slid = false; this.sound.sfx('cheer'); $('say').classList.remove('show'); this.show('walk'); this.hud();
     this.street.wins.forEach((q) => { this.scene.burst(q.at[0], q.at[1], 12, '#ffd76a', 260); }); this.behind = [...this.behind, ...this.street.wins.map((q) => q.who)].slice(-CHOIR); this.next = streetAt(this.date, this.k + 1);
   }
   /** The finished street moves out on the left while the next one comes in from the right. */
   slide() {
-    const { cv } = this.scene; const p = $('past'); p.width = cv.width; p.height = cv.height; this.past.drawImage(cv, 0, 0); p.style.visibility = 'visible'; this.k++; this.put(this.next); this.pops = []; this.lights(); this.slid = true;
+    const { cv } = this.scene; const p = $('past'); if (p.width !== cv.width || p.height !== cv.height) { p.width = cv.width; p.height = cv.height; } this.past.drawImage(cv, 0, 0); p.style.visibility = 'visible'; this.k++; this.put(this.next); this.pops = []; this.lights(); this.slid = true;
   }
   clearPast() { $('past').style.visibility = 'hidden'; $('street').style.transform = ''; }
   over() {
-    this.drop(true); this.sound.sfx('cheer'); $('say').classList.remove('show'); this.shout('Morning!'); this.result = this.shift.result(); this.show('over'); this.hud(); this.clearPast();
+    this.drop(); this.sound.sfx('cheer'); $('say').classList.remove('show'); this.shout('Morning!'); this.result = this.shift.result(); this.show('over'); this.hud(); this.clearPast();
   }
   card() {
     const r = this.result; const place = this.day.placeOf(r); const best = this.day.above(r); $('call').classList.remove('show');
@@ -71,23 +72,26 @@ class Booth {
     say('tip', r.tip); this.letters = ''; this.slots(); $('card').hidden = false; this.show('card');
   }
   save() {
-    if (this.phase !== 'card') return; $('card').hidden = true; const from = this.day.homes; const name = clean(this.letters); this.day.add(name, this.result); const n = this.result.homes; this.own = [from % TOWN, (from % TOWN) + n]; this.shown = false;
-    this.town.set(from % TOWN, 0, true); this.show('bye'); this.sound.sfx('cheer'); const b = $('bye'); b.firstElementChild.textContent = n ? `${name} lit ${homes(n)}` : 'Tomorrow, then'; b.lastElementChild.textContent = this.townLine(); b.hidden = false; this.behind = []; this.wall();
+    if (this.phase !== 'card') return; $('card').hidden = true; const from = this.day.homes; const name = clean(this.letters); this.day.add(name, this.result); const n = this.result.homes; this.own = [from % TOWN, (from % TOWN) + n]; this.shown = false; this.full = n > 0 && this.day.homes % TOWN < n;
+    this.town.set(from % TOWN, 0, true); this.show('bye'); this.sound.sfx('cheer'); const b = $('bye'); b.firstElementChild.textContent = n ? `${name} lit ${homes(n)}` : 'Tomorrow, then'; b.lastElementChild.textContent = this.full ? 'The whole town has light! The next one is already waiting.' : this.townLine(); b.hidden = false; this.behind = []; this.wall();
   }
   townLine() { const { day } = this; if (!day.homes) return `The town is dark. ${TOWN.toLocaleString('en')} homes are waiting.`; const full = Math.floor(day.homes / TOWN); return `${(day.homes % TOWN).toLocaleString('en')} of ${TOWN.toLocaleString('en')} homes in the ${full ? `${nth(full + 1)} ` : ''}town have light`; }
 
   // ---- the hand
   pick(x, y, touch) { const { street, scene } = this; const reach = Math.max(touch ? 50 : 38, (touch ? 36 : 24) * scene.dpr / scene.s); let hit = -1; let d = reach; for (let n = street.first; n < street.pos.length; n++) { const e = Math.hypot(street.pos[n][0] - x, street.pos[n][1] - y); if (e < d) { d = e; hit = n; } } return hit; }
   press(e) {
-    this.sound.unlock(); this.alive = seconds(); if (this.phase === 'attract') { this.begin(); return; } if (this.phase !== 'work') return;
-    const [x, y] = this.scene.toWorld(e.clientX, e.clientY); const n = this.pick(x, y, e.pointerType !== 'mouse'); if (n < 0) return; const { street, st } = this; st.drag = n; this.off = [street.pos[n][0] - x, street.pos[n][1] - y]; this.gone = 0; this.from = street.pos[n].slice(); this.shift.grab(); this.sound.sfx('grab'); st.hint = -1; try { $('street').setPointerCapture(e.pointerId); } catch { /* a made-up pointer in a test */ }
+    this.sound.unlock(); this.alive = seconds(); if (this.phase === 'attract') { this.begin(); return; } if (this.phase === 'walk') this.early = e; // quick hands may grab before the street stands still
+    if (this.phase !== 'work' || this.st.drag >= 0) return; // one hand at a time
+    const [x, y] = this.scene.toWorld(e.clientX, e.clientY); const n = this.pick(x, y, e.pointerType !== 'mouse'); if (n < 0) return; const { street, st } = this; st.drag = n; this.finger = e.pointerId; this.off = [street.pos[n][0] - x, street.pos[n][1] - y]; this.gone = 0; this.from = street.pos[n].slice(); this.shift.grab(); this.sound.sfx('grab'); st.hint = -1; try { $('street').setPointerCapture(e.pointerId); } catch { /* a made-up pointer in a test */ }
   }
   move(e) {
+    if (this.early && this.early.pointerId === e.pointerId) this.early = e; if (this.st.drag >= 0 && this.phase === 'work' && e.pointerId !== this.finger) return;
     const [x, y] = this.scene.toWorld(e.clientX, e.clientY); const { st, street } = this; if (st.drag >= 0 && this.phase === 'work') {
       const p = street.pos[st.drag]; const [ox, oy] = p; street.move(st.drag, x + this.off[0], y + this.off[1]); const v = Math.hypot(p[0] - ox, p[1] - oy); this.gone += v; street.edges.forEach(([a, b], i) => { if (a === st.drag || b === st.drag) this.scene.kick(i, Math.min(v, 30) * 1.6); }); this.alive = seconds(); this.react(); st.hover = [p[0], p[1]];
     } else { st.near = this.phase === 'work' ? this.pick(x, y, e.pointerType !== 'mouse') : -1; st.hover = e.pointerType === 'mouse' && this.phase !== 'attract' ? [x, y] : null; $('street').style.cursor = this.phase === 'attract' ? 'pointer' : st.near >= 0 ? 'grab' : 'default'; }
   }
-  drop(late) { const { st } = this; if (st.drag < 0) return; st.drag = -1; this.alive = seconds(); this.sound.sfx('drop'); this.shift.drop(this.gone); if (!late && this.street.done) this.finishStreet(); }
+  /** A hand lets go. Without an event it is the clock that ends the shift. */
+  drop(e) { const { st } = this; if (e && this.early?.pointerId === e.pointerId) this.early = null; if (st.drag < 0 || this.phase === 'attract' || (e && e.pointerId !== this.finger)) return; st.drag = -1; this.alive = seconds(); this.sound.sfx('drop'); this.shift.drop(this.gone); if (e && this.street.done) this.finishStreet(); }
 
   // ---- what changed on the street since the last look
   react() {
@@ -130,7 +134,7 @@ class Booth {
     } else if (p === 'over') { st.dawn = Math.min(1, st.dawn + dt * 0.4); if (this.clock > 1.9) this.card(); } else if (p === 'card') { if (idle > IDLE.card) this.save(); } else if (p === 'bye') { const n = this.own[1] - this.own[0]; if (this.clock > 0.7 && !this.shown) { this.shown = true; this.town.set(this.own[0], n); } else if (this.shown && this.town.maybe && !this.town.pops.length) this.town.set(this.own[1]); if (this.clock > 5.5 + Math.min(2.5, (this.own[1] - this.own[0]) * 0.05)) this.attract(); }
     if (now - this.told > 0.1 && (this.phase === 'work' || this.phase === 'walk')) { this.told = now; this.tell(); }
     const gear = this.hold.tick(now); $('gear').style.setProperty('--progress', `${gear * 100}%`); if (gear === 1) { this.hold.release(); $('booth').showModal(); }
-    if (this.phase === 'bye') this.town.draw(dt, { blocks: this.day.blocks, own: this.own, party: this.day.homes > 0 && this.day.homes % TOWN < this.own[1] - this.own[0] }); else { scene.draw(st); this.extras(dt); }
+    if (this.phase === 'bye') this.town.draw(dt, { blocks: this.full ? [{ name: this.day.rows().pop()[0], from: this.own[0], homes: this.own[1] - this.own[0] }] : this.day.blocks, own: this.own, party: this.full }); else { scene.draw(st); this.extras(dt); }
   }
   introStep() { // the street as it was a minute ago, then the click
     const { st } = this; const level = this.street.level; if (!st.dead && this.clock > INTRO.lit) { st.dead = true; st.flash = 0.35; this.sound.sfx('gone'); this.shout('Current gone!'); this.lights(); }
@@ -158,8 +162,8 @@ class Board {
     requestAnimationFrame(() => this.frame());
   }
   frame() {
-    const now = seconds(); const dt = Math.min(0.05, now - this.last); this.last = now; const l = this.live; if (l && now - l.got > 50) this.live = null; document.body.classList.toggle('busy', !!l && l.phase !== 'card'); this.town.set(this.day.homes % TOWN, l ? l.homes : 0);
-    if (l) { say('live-homes', homes(l.homes)); say('live-clock', `${Math.ceil(l.left)} s left`); } this.town.draw(dt, { blocks: this.day.blocks, party: now < (this.party || 0) }); requestAnimationFrame(() => this.frame());
+    const now = seconds(); const dt = Math.min(0.05, now - this.last); this.last = now; const l = this.live; if (l && now - l.got > 50) this.live = null; document.body.classList.toggle('busy', !!l && l.phase !== 'card'); const party = now < (this.party || 0); if (party) this.town.set(TOWN); else this.town.set(this.day.homes % TOWN, l ? l.homes : 0);
+    if (l) { say('live-homes', homes(l.homes)); say('live-clock', `${Math.ceil(l.left)} s left`); } this.town.draw(dt, { blocks: party ? [] : this.day.blocks, party }); requestAnimationFrame(() => this.frame());
   }
 }
 Board.prototype.wall = Booth.prototype.wall; Board.prototype.townLine = Booth.prototype.townLine;
@@ -170,7 +174,7 @@ async function boot() {
   const game = isBoard ? new Board() : new Booth();
   addEventListener('resize', () => { game.scene?.resize(); game.town.resize(); }); if (!isBoard) game.town.resize();
   if (!isBoard) {
-    const cv = $('street'); cv.addEventListener('pointerdown', (e) => { e.preventDefault(); game.press(e); }); cv.addEventListener('pointermove', (e) => game.move(e)); cv.addEventListener('pointerup', () => game.drop()); cv.addEventListener('pointercancel', () => game.drop()); cv.addEventListener('contextmenu', (e) => e.preventDefault());
+    const cv = $('street'); cv.addEventListener('pointerdown', (e) => { e.preventDefault(); game.press(e); }); cv.addEventListener('pointermove', (e) => game.move(e)); cv.addEventListener('pointerup', (e) => game.drop(e)); cv.addEventListener('pointercancel', (e) => game.drop(e)); cv.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('keydown', (e) => { if (game.phase !== 'card') return; if (/^[a-z]$/i.test(e.key)) game.letter(e.key.toUpperCase()); else if (e.key === 'Backspace') game.rub(); else if (e.key === 'Enter' && document.activeElement !== $('save')) game.save(); });
     document.addEventListener('visibilitychange', () => game.sound.set({ hush: document.hidden }));
     const box = $('booth'); const gear = $('gear'); const off = () => game.hold.release(); gear.onpointerdown = (e) => { e.preventDefault(); game.hold.press(seconds()); }; gear.onpointerup = gear.onpointerleave = gear.onpointercancel = gear.onkeyup = gear.onblur = off; gear.oncontextmenu = (e) => e.preventDefault(); gear.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); game.hold.press(seconds()); } };

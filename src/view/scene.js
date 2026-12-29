@@ -37,9 +37,12 @@ export class Scene {
 
   world(c) { c.setTransform(this.s, 0, 0, this.s, this.ox, this.oy); }
 
+  /** A sheet to paint on, used again for the next street: a day has two thousand streets, and the browser gives up big pictures late. */
+  sheet(name, w, h) { const c = (this.sheets ??= {})[name] ??= mk(w, h); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h); return c; }
+
   paint() { // everything that stands still
     const { street, x0, x1, y0, y1 } = this; const L = street.level; const w = this.cv.width; const h = this.cv.height;
-    const full = mk(w, h); let c = full.getContext('2d'); this.world(c);
+    const full = this.sheet('full', w, h); let c = full.getContext('2d'); this.world(c);
     // more of the street at both ends, for wide screens
     const extra = []; for (let k = 0; k < 6; k++) { extra.push({ x: -230 - k * 244, w: 226, f: 1 + ((k + this.index) % 2), style: (k * 3 + this.index + 2) % 7, shop: k % 2 ? 'books' : undefined }); extra.push({ x: W + 14 + k * 244, w: 226, f: 1 + ((k + this.index + 1) % 2), style: (k * 5 + this.index + 4) % 7, shop: k % 2 ? 'cycle' : undefined }); }
     const all = [...extra.filter((e) => e.x + e.w > x0 && e.x < x1), ...L.houses];
@@ -48,11 +51,11 @@ export class Scene {
     // pavement and road
     let g = c.createLinearGradient(0, GROUND, 0, GROUND + 150); g.addColorStop(0, '#8a7f8c'); g.addColorStop(0.16, '#6f6677'); g.addColorStop(0.17, '#4b4759'); g.addColorStop(1, '#353246'); c.fillStyle = g; c.fillRect(x0, GROUND, x1 - x0, y1 - GROUND + 2); for (let x = Math.floor(x0 / 74) * 74; x < x1; x += 74) { c.fillStyle = 'rgba(40,34,60,.25)'; c.fillRect(x, GROUND, 2, 22); }
     streetThings(c, this.index); this.full = full;
-    const mask = mk(w, h); this.lightC = mask; this.light = mask.getContext('2d');
+    const mask = this.sheet('mask', w, h); this.lightC = mask; this.light = mask.getContext('2d');
     // night version
-    const dark = mk(w, h); c = dark.getContext('2d'); c.drawImage(full, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(17,19,58,.74)'; c.fillRect(0, 0, w, h); g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(96,120,220,.20)'); g.addColorStop(0.7, 'rgba(60,60,150,.05)'); g.addColorStop(1, 'rgba(8,8,30,.35)'); c.fillStyle = g; c.fillRect(0, 0, w, h); this.dark = dark;
+    const dark = this.sheet('dark', w, h); c = dark.getContext('2d'); c.drawImage(full, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(17,19,58,.74)'; c.fillRect(0, 0, w, h); g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(96,120,220,.20)'); g.addColorStop(0.7, 'rgba(60,60,150,.05)'); g.addColorStop(1, 'rgba(8,8,30,.35)'); c.fillStyle = g; c.fillRect(0, 0, w, h); this.dark = dark;
     // sky with a far skyline
-    const sky = mk(w, h); c = sky.getContext('2d'); g = c.createLinearGradient(0, 0, 0, this.oy + GROUND * this.s); g.addColorStop(0, '#080a22'); g.addColorStop(0.45, '#151a45'); g.addColorStop(0.8, '#33306b'); g.addColorStop(1, '#5a3f74'); c.fillStyle = g; c.fillRect(0, 0, w, h); this.world(c);
+    const sky = this.sheet('sky', w, h); c = sky.getContext('2d'); g = c.createLinearGradient(0, 0, 0, this.oy + GROUND * this.s); g.addColorStop(0, '#080a22'); g.addColorStop(0.45, '#151a45'); g.addColorStop(0.8, '#33306b'); g.addColorStop(1, '#5a3f74'); c.fillStyle = g; c.fillRect(0, 0, w, h); this.world(c);
     for (const [base, col, k] of [[360, '#1d2151', 1], [430, '#171a42', 2]]) { c.fillStyle = col; for (let x = Math.floor(x0 / 90) * 90 - 90; x < x1; x += 90) { const n = Math.round(x / 90) * 7 + k * 31; const hh = 40 + hash(n) * 120; c.fillRect(x, base - hh, 92, 500); if (hash(n + 3) > 0.6) { c.fillRect(x + 20, base - hh - 16, 26, 18); } if (k === 1 && n % 5 === 0) { for (let q = 0; q < 6; q++) c.fillRect(x + 14 + q * 5, base - hh - 22 - q * 19, 62 - q * 10, 22); dot(c, x + 45, base - hh - 140, 5, col); } if (k === 2 && hash(n + 9) > 0.66) { line(c, [[x + 50, base - hh], [x + 58, base - hh - 92]], 5, col); for (let q = 0; q < 7; q++) { const a = Math.PI * (1 + q / 6); c.beginPath(); c.moveTo(x + 58, base - hh - 92); c.quadraticCurveTo(x + 58 + Math.cos(a) * 30, base - hh - 118 + Math.sin(a) * 14, x + 58 + Math.cos(a) * 52, base - hh - 78 + Math.sin(a) * 22); c.lineWidth = 6; c.strokeStyle = col; c.stroke(); } } } }
     this.sky = sky;
   }

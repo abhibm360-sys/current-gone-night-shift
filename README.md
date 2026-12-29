@@ -59,6 +59,7 @@ tools/      build, a real-mouse round, the booth tests, pictures
 | `node tools/soak.mjs 200` | sends 200 players of different skill through the booth, some of whom walk off |
 | `node tools/loud.mjs` | measures the music from the second street to the fourteenth |
 | `node tools/pictures.mjs` | pictures of the town at different hours, the card, other screen sizes |
+| `node tools/film.mjs` | the film: a made-up hand plays a shift, frame by frame, with the game's own sound (needs ffmpeg) |
 
 The last booth test: 200 players, about seven hours of booth time, 26 of them gone in the middle of a shift, no errors, the longest visit 155 seconds, the memory of the page level at about 300 MB.
 

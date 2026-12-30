@@ -40,8 +40,8 @@ export class Town {
 
   resize() {
     const r = this.cv.getBoundingClientRect(); const d = Math.min(window.devicePixelRatio || 1, 2, 2200 / Math.max(r.width, 1)); this.cv.width = Math.max(2, Math.round(r.width * d)); this.cv.height = Math.max(2, Math.round(r.height * d));
-    const free = this.cv.width * (1 - this.right); this.s = Math.min(free / VIEW.w, this.cv.height / VIEW.h); const up = this.cv.height > this.cv.width * 1.15; if (up) this.s = (this.cv.height * 0.66) / VIEW.h; // an upright phone sees a part of the town, from close by
-    this.ox = (free - VIEW.w * this.s) / 2; if (up) this.ox = Math.min(-60 * this.s, Math.max(free - 1560 * this.s, free / 2 - (this.eye ?? 780) * this.s)); this.oy = this.cv.height - VIEW.h * this.s - (up ? this.cv.height * 0.13 : 0); this.back = null;
+    const up = this.cv.height > this.cv.width * 1.15; const free = this.cv.width * (up ? 1 : 1 - this.right); this.s = Math.min(free / VIEW.w, this.cv.height / VIEW.h); const low = this.low ?? 0.13; if (up) this.s = (this.cv.height * (0.79 - low)) / VIEW.h; // an upright phone sees a part of the town, from close by
+    this.ox = (free - VIEW.w * this.s) / 2; if (up) this.ox = Math.min(-60 * this.s, Math.max(free - 1560 * this.s, free / 2 - (this.eye ?? 780) * this.s)); this.oy = this.cv.height - VIEW.h * this.s - (up ? this.cv.height * low : 0); this.back = null;
   }
   /** Look at the homes from number a to number b. Only an upright phone has to turn its head. */
   look(a, b) { const q = this.wins.slice(a, Math.max(a + 1, b)); if (!q.length) return; this.eye = q.reduce((n, w) => n + w.x, 0) / q.length; this.resize(); }

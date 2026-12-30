@@ -38,6 +38,10 @@ A visit takes about two and a half minutes. Between players nothing has to be do
 
 At the end of the day, **Save today's shifts as a file** writes a CSV. Three initials are all the game ever asks for, and they stay in that browser. At midnight the town goes dark by itself.
 
+## At home
+
+The same game has a second edition for one player with a phone, `dist/home/index.html`: a shift takes one minute, there is no queue and no list, and the town keeps the light of every shift you play. Held upright, both editions build streets of their own: three houses side by side with taller floors, and the whole sky above them for the wires.
+
 ## Code
 
 No engine and no runtime dependency: canvas, Web Audio and plain JavaScript modules. All pictures and sounds are made in code. The fonts and the bundler are the only packages.
@@ -52,10 +56,11 @@ tools/      build, a real-mouse round, the booth tests, pictures
 
 | Command | What it does |
 |---|---|
-| `npm test` | checks, among other things, 840 streets with their answers, the clock in every phase, damaged storage |
-| `npm run build` | writes `dist/index.html` |
+| `npm test` | checks, among other things, 1,400 streets with their answers, wide and upright, the clock in every phase, damaged storage |
+| `npm run build` | writes `dist/index.html` for the booth and `dist/home/index.html` for a phone |
 | `node tools/play.mjs 0.4 board` | plays a full shift in a browser with a real mouse, with the second screen open |
 | `node tools/trouble.mjs` | two hands at once, a grab that comes too early, midnight, a laptop that slept, no storage, the player who fills the town |
+| `node tools/phone.mjs` | plays one shift of the home edition on an upright phone, with a picture of every screen |
 | `node tools/soak.mjs 200` | sends 200 players of different skill through the booth, some of whom walk off |
 | `node tools/loud.mjs` | measures the music from the second street to the fourteenth |
 | `node tools/pictures.mjs` | pictures of the town at different hours, the card, other screen sizes |

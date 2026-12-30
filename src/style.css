@@ -70,6 +70,10 @@ h1 span,#brand span{color:var(--cream)}
 #save:hover{transform:translateY(-2px)}#save:active{transform:translateY(4px);box-shadow:0 1px 0 #b3502a}
 /* the player's homes appear in the town */
 #bye{position:fixed;left:0;right:0;top:5vh;text-align:center;pointer-events:none}
+#next{position:fixed;left:50%;bottom:5vh;transform:translateX(-50%);background:linear-gradient(#ffd866,#ffab36);color:#3a1530;font:400 clamp(24px,4.4vh,46px)/1.1 Shrikhand,serif;padding:.34em 1em .38em;border-radius:99px;box-shadow:0 .12em 0 #b3502a;white-space:nowrap;display:none}
+[data-home] [data-phase=bye] #next{display:block;animation:late0 .5s 1.6s both}@keyframes late0{from{opacity:0}}
+[data-home] #gear{width:44px;height:44px;padding:0;border-radius:50%;font-size:22px;line-height:44px;opacity:.85;background:rgba(20,24,69,.7)}[data-home] #gear[aria-pressed=false]{opacity:.4;text-decoration:line-through}
+[data-home] #wall,[data-home] #sign h3,[data-home] #slots,[data-home] #keys{display:none}[data-home] #start{right:0}[data-home] #card{grid-template-columns:1fr;width:min(92vw,86vh);text-align:center;justify-items:center}[data-home] #skills{width:100%;text-align:left}
 #bye b{display:block;font-size:min(10vh,6.6vw);line-height:1.05;color:var(--gold);text-shadow:0 .04em 0 var(--red),0 .1em .3em var(--night)}#bye span{font-size:clamp(18px,3.4vh,36px);text-shadow:0 2px 10px var(--night)}
 [data-phase=bye] #town,.board #town{visibility:visible}[data-phase=bye] #street,.board #street{visibility:hidden}
 /* the second screen */
@@ -84,5 +88,6 @@ h1 span,#brand span{color:var(--cream)}
 dialog{margin:auto;border:0;border-radius:22px;background:#1b2060;color:var(--cream);padding:28px 30px;max-width:92vw}dialog::backdrop{background:rgba(5,6,24,.7)}
 dialog h2{color:var(--gold);margin-bottom:14px;font-size:28px}dialog label{display:block;padding:8px 0;font-size:18px}dialog button{display:block;width:100%;text-align:left;background:#2c3488;border-radius:12px;padding:12px 16px 9px;margin-top:9px;font-size:18px}dialog button:hover{background:#3d46a8}
 input[type=checkbox]{width:20px;height:20px;vertical-align:-4px;margin-right:8px;accent-color:#ffab36}
+@media (max-aspect-ratio:87/100){h1{font-size:min(9.4vh,11vw)}h1 span{display:block}#title{left:5vw;right:5vw;top:max(3vh,env(safe-area-inset-top))}#title p{font-size:clamp(17px,2.4vh,26px);max-width:none}#start{bottom:2vh}#start span{font-size:clamp(20px,6.4vw,40px);padding:.4em 1em .42em}#say{font-size:clamp(16px,2.3vh,28px);width:88vw;max-width:88vw;border-radius:14px;bottom:1.6vh}#hud{left:4vw;right:4vw;top:max(1.4vh,env(safe-area-inset-top))}#clock b,#homes b{font-size:min(7vh,13vw)}#clock i{width:26vw;height:.9vh;margin-top:.8vh}#homes span{font-size:clamp(14px,2vh,24px)}#gear{bottom:.6vh}#call{font-size:19vw}#bye b{font-size:12vw}#bye span{display:block;padding:0 6vw;font-size:clamp(16px,2.4vh,28px)}[data-home] #gear{bottom:auto;top:max(1vh,env(safe-area-inset-top))}[data-home] #title{top:max(6.4vh,env(safe-area-inset-top))}[data-home] #skills{display:grid}}
 @media (max-aspect-ratio:1/1){#card{grid-template-columns:1fr;padding:3vh 5vw;gap:2vh}#skills{display:none}#card h2 b{font-size:11vh}#wall{display:none!important}#start{right:0}#title p{max-width:none}#keys button{height:5vh;line-height:5.3vh}}
 @media (prefers-reduced-motion:reduce){#start span,#clock.late b,#homes b.up,#card{animation:none}}

@@ -1,8 +1,13 @@
 // The street as a graph. Node 0 is the transformer, then the windows, then the junctions the player can move.
 // A wire carries current only while it touches no other wire, no wet tree and no washing line.
-export const W = 1280;
-export const H = 800;
-export const GROUND = 716;
+// The size of the street. An upright phone gets a narrow street with taller houses; everybody who imports these sees the change.
+export let W = 1280;
+export let H = 800;
+export let GROUND = 716;
+/** Highest free place for junctions, down to just above the roofs. */
+export let LOW = 386;
+export let tall = false;
+export function frame(upright) { tall = !!upright; [W, H, GROUND, LOW] = tall ? [760, 1330, 1240, 790] : [1280, 800, 716, 386]; return tall; }
 export const SHOP = 104;
 export const FLOOR = 134;
 export const WIN = { w: 132, h: 98 };

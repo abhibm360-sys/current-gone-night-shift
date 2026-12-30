@@ -1,5 +1,5 @@
 // Finds streets that have an answer. Used once for the ten evenings (tools/make-levels.mjs) and in the browser for tonight's street.
-import { Street, hook, curve, curvesMeet, W, GROUND } from './graph.js';
+import { Street, hook, curve, curvesMeet, W, LOW, tall } from './graph.js';
 
 export function dice(seed) { let s = seed | 0; return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 export const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -12,7 +12,7 @@ export function wire(p, rnd) {
   const fixed = [p.src, ...hooks];
   const js = [];
   for (let tries = 0; js.length < p.j && tries < 900; tries++) {
-    const q = [70 + rnd() * (W - 140), 70 + rnd() * (GROUND - 330)];
+    const q = tall ? [64 + rnd() * (W - 128), 100 + rnd() * (LOW - 100)] : [70 + rnd() * (W - 140), 70 + rnd() * LOW];
     if ([...fixed, ...js].some((o) => dist(o, q) < 104)) continue;
     if ((p.trees || []).some((t) => Math.hypot(t.x - q[0], t.y - q[1]) < t.r + 34)) continue;
     js.push(q);
@@ -57,7 +57,7 @@ export function wire(p, rnd) {
 export function tangle(p, w, base, rnd) {
   const st = [];
   for (let t = 0; st.length < p.j && t < 400; t++) {
-    const q = [210 + rnd() * (W - 420), 90 + rnd() * 330];
+    const q = tall ? [110 + rnd() * (W - 220), 170 + rnd() * 540] : [210 + rnd() * (W - 420), 90 + rnd() * 330];
     if ([p.src, ...w.hooks, ...st].some((o) => dist(o, q) < 78)) continue;
     if ((p.trees || []).some((tr) => Math.hypot(tr.x - q[0], tr.y - q[1]) < tr.r + 24)) continue;
     st.push(q);

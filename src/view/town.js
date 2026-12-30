@@ -40,8 +40,11 @@ export class Town {
 
   resize() {
     const r = this.cv.getBoundingClientRect(); const d = Math.min(window.devicePixelRatio || 1, 2, 2200 / Math.max(r.width, 1)); this.cv.width = Math.max(2, Math.round(r.width * d)); this.cv.height = Math.max(2, Math.round(r.height * d));
-    const free = this.cv.width * (1 - this.right); this.s = Math.min(free / VIEW.w, this.cv.height / VIEW.h); this.ox = (free - VIEW.w * this.s) / 2; this.oy = this.cv.height - VIEW.h * this.s; this.back = null;
+    const free = this.cv.width * (1 - this.right); this.s = Math.min(free / VIEW.w, this.cv.height / VIEW.h); const up = this.cv.height > this.cv.width * 1.15; if (up) this.s = (this.cv.height * 0.66) / VIEW.h; // an upright phone sees a part of the town, from close by
+    this.ox = (free - VIEW.w * this.s) / 2; if (up) this.ox = Math.min(-60 * this.s, Math.max(free - 1560 * this.s, free / 2 - (this.eye ?? 780) * this.s)); this.oy = this.cv.height - VIEW.h * this.s - (up ? this.cv.height * 0.13 : 0); this.back = null;
   }
+  /** Look at the homes from number a to number b. Only an upright phone has to turn its head. */
+  look(a, b) { const q = this.wins.slice(a, Math.max(a + 1, b)); if (!q.length) return; this.eye = q.reduce((n, w) => n + w.x, 0) / q.length; this.resize(); }
   world(c) { c.setTransform(this.s, 0, 0, this.s, this.ox, this.oy); }
 
   /** The town with the lights it has. Drawn once, and again when more homes have light. */
@@ -55,7 +58,7 @@ export class Town {
     c.fillStyle = '#282c69'; for (let q = 0; q < 7; q++) c.fillRect(724 + q * 7, 262 - q * 17, 112 - q * 14, 18); c.beginPath(); c.arc(780, 145, 6, 0, TAU); c.fill(); c.fillRect(1030, 218, 52, 30); c.fillRect(1037, 246, 5, 60); c.fillRect(1070, 246, 5, 60);
     if (share > 0) { g = c.createRadialGradient(780, 560, 60, 780, 560, 1000); g.addColorStop(0, `rgba(255,170,80,${0.05 + share * 0.3})`); g.addColorStop(1, 'rgba(255,150,70,0)'); c.fillStyle = g; c.fillRect(-700, -300, 3000, 1200); }
     for (const h of this.houses) this.house(c, h, h.wins.length ? Math.max(0, Math.min(1, (this.shown - h.first) / h.wins.length)) : all && h.real ? 1 : 0);
-    g = c.createLinearGradient(0, SHORE, 0, 900); g.addColorStop(0, '#0e1136'); g.addColorStop(1, '#1d1c4e'); c.fillStyle = g; c.fillRect(-900, SHORE, 4000, 200); this.back = b; this.drawn = this.lit;
+    g = c.createLinearGradient(0, SHORE, 0, 900); g.addColorStop(0, '#0e1136'); g.addColorStop(1, '#1d1c4e'); c.fillStyle = g; c.fillRect(-900, SHORE, 4000, 600); this.back = b; this.drawn = this.lit;
   }
   house(c, h, on) { // colour comes back with the light
     const top = h.y - h.h; const roof = () => { if (h.roof === 0) { c.beginPath(); c.moveTo(h.x - h.u * 0.3, top); c.lineTo(h.x + h.w / 2, top - h.u * 1.4); c.lineTo(h.x + h.w + h.u * 0.3, top); c.fill(); } else if (h.roof === 1) c.fillRect(h.x + h.w * 0.6, top - h.u, h.u * 1.5, h.u); else if (h.roof === 2) { c.fillRect(h.x + h.w * 0.3, top - h.u * 1.5, 1.6, h.u * 1.5); c.fillRect(h.x + h.w * 0.3 - h.u * 0.4, top - h.u * 1.4, h.u * 0.8, 1.4); } };

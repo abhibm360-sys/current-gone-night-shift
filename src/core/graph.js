@@ -77,6 +77,7 @@ export class Street {
     this.trees = level.trees || [];
     this.lines = (level.lines || []).map((l) => curve([l[0], l[1]], [l[2], l[3]]));
     this.first = 1 + this.nw;
+    this.tape = new Set(level.tape || []); // wires in rubber: they touch whatever they like
     this.check();
   }
 
@@ -91,8 +92,10 @@ export class Street {
     const hits = [];
     for (let i = 0; i < edges.length; i++) {
       const [a, b] = edges[i];
+      if (this.tape.has(i)) continue;
       for (let j = i + 1; j < edges.length; j++) {
         const [p, q] = edges[j];
+        if (this.tape.has(j)) continue;
         if (a === p || a === q || b === p || b === q) continue; // same joint: they are tied together there
         const at = curvesMeet(c[i], c[j], bx[i], bx[j]);
         if (at) { bad[i] = 1; bad[j] = 1; hits.push({ key: i * 1000 + j, at, kind: 'wire' }); }

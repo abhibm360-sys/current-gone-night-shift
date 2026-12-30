@@ -5,6 +5,7 @@ import { streetAt } from './core/rota.js';
 import { Shift, SHIFT, WALK } from './core/shift.js';
 import { Day, clean, TOWN } from './core/day.js';
 import { skills } from './core/skills.js';
+import { Depot, GOODS, prepare } from './core/depot.js';
 import { Hold } from './core/hold.js';
 import { Scene } from './view/scene.js';
 import { Town } from './view/town.js';
@@ -29,11 +30,17 @@ const INTRO = { lit: 0.7, tangle: 0.75, go: 1.75 }; // the street as it was, the
 const HOLD = 0.34; // of the walk: a moment to enjoy the finished street before it slides away
 const CHOIR = 4; // finished streets keep humming along: this many of their sounds stay
 
+const ART = { // one stroke drawing for everything the depot sells
+  over: 'M12 3a9 9 0 1 0 .01 0M12 7.5V12l3.4 2.2', pay: 'M7 5h10M7 9.2h10M8 5c8 0 8 8.4 0 8.4H7L14.5 20', mate: 'M12 3.4a3.6 3.6 0 1 0 .01 0M5 20.5c0-9.6 14-9.6 14 0M8.4 5.4C9 2 15 2 15.6 5.4',
+  tape: 'M12 3a9 9 0 1 0 .01 0M12 8.4a3.6 3.6 0 1 0 .01 0M12 21h9.5', fuse: 'M13.5 2.5 5.5 13.6h5.4L9.8 21.5l8.4-11.2h-5.6z', kin: 'M3 12.4 9 7l6 5.4M4.8 11v9h8.4v-9M12.6 8.6 15.8 5.8 21 10.6M19.4 9.4V20h-6',
+};
+const drawing = (d) => { const N = 'http://www.w3.org/2000/svg'; const s = document.createElementNS(N, 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); const p = document.createElementNS(N, 'path'); p.setAttribute('d', d); s.append(p); return s; };
+
 class Booth {
   constructor() {
-    this.scene = new Scene($('street')); this.town = new Town($('town'), TOWN); this.sound = new Sound(); this.hold = new Hold();
+    this.scene = new Scene($('street')); this.town = new Town($('town'), TOWN, HOME ? 0.4 : 0); if (HOME) this.town.low = 0.39; this.sound = new Sound(); this.hold = new Hold();
     this.st = { dt: 0, beat: 0, time: 0, hover: null, drag: -1, near: -1, hint: -1, dead: false, rain: 0, flash: 0, stars: 1, shake: [], mute: new Set(), flies: 0.6, dawn: 0 };
-    this.pops = []; this.past = $('past').getContext('2d'); frame(upright()); this.date = today(); this.day = new Day(storage, HOME ? 'home' : this.date); this.letters = ''; this.demo = 0; this.told = 0; this.call = 0;
+    this.pops = []; this.past = $('past').getContext('2d'); frame(upright()); this.date = today(); this.day = new Day(storage, HOME ? 'home' : this.date); this.letters = ''; this.demo = 0; this.depot = HOME ? new Depot(storage) : null; if (HOME) this.goods(); this.told = 0; this.call = 0;
     this.keys(); this.sound.play(3); this.attract(); this.scene.resize(); this.last = seconds(); requestAnimationFrame(() => this.frame());
   }
   show(phase) { this.phase = phase; document.body.dataset.phase = phase; this.clock = 0; this.alive = seconds(); this.tell(); }
@@ -41,23 +48,28 @@ class Booth {
   // ---- phases
   attract() {
     this.newDay(); this.shift = null; this.finger = null; this.early = null; this.letters = ''; $('card').hidden = $('bye').hidden = true; $('say').classList.remove('show'); $('call').classList.remove('show'); this.pops = []; this.behind = []; Object.assign(this.st, { dead: false, dawn: 0, drag: -1, near: -1, hint: -1, stars: 1 });
-    this.scene.room(tall ? 0.215 : 0.2, tall || HOME ? 0 : 0.265); this.show('attract'); this.wall(); this.demoStreet(); this.clearPast();
+    this.scene.room(tall ? 0.215 : 0.2, tall || HOME ? 0 : 0.265); this.show('attract'); this.wall(); if (HOME) say('pitch', this.day.homes ? `${this.townLine()}. Back on duty?` : 'The power is out. How many homes can you light in a minute?'); this.demoStreet(); this.clearPast();
   }
   /** The laptop may run through the night: the first player of the morning starts an empty list. */
   newDay() { if (today() === this.date) return; this.date = today(); if (HOME) return; this.day = new Day(storage, this.date); this.wall(); this.tell(); }
   /** The booth plays by itself, on streets that nobody will meet in a shift. */
   demoStreet() { this.newDay(); const level = streetAt(`${this.date} demo`, 2 + (this.demo++ % 5)); this.put(level); this.hand = { i: -1, t: -0.9, from: null, left: level.sol.map((_, i) => i) }; }
-  put(level) { this.street = new Street(level); this.scene.setStreet(this.street, level.song); this.prev = { hits: new Map(this.street.hits.map((q) => [q.key, q])), lit: this.street.lit.slice() }; this.st.shake = []; this.st.drag = this.st.near = this.st.hint = -1; }
+  put(level) { if (HOME && this.shift) level = prepare(level, this.depot.lv); this.st.help = HOME && this.shift ? 1 : 0; this.street = new Street(level); this.scene.setStreet(this.street, level.song); this.prev = { hits: new Map(this.street.hits.map((q) => [q.key, q])), lit: this.street.lit.slice() }; this.st.shake = []; this.st.drag = this.st.near = this.st.hint = -1; }
   begin() {
-    this.newDay(); this.shift = new Shift(LENGTH); this.night = HOME ? `${this.date} ${this.day.players}` : this.date; $('card').hidden = $('bye').hidden = true; this.k = 0; this.behind = []; this.scene.room(tall ? 0.085 : 0.1, 0); const level = streetAt(this.night, 0); this.put(level); this.at(level.sol, level.sol, 1); this.st.dead = false; this.beat = false; this.show('intro'); this.hud(); this.lights();
+    this.newDay(); this.shift = new Shift(LENGTH + (this.depot?.seconds ?? 0)); $('depot').hidden = true; this.night = HOME ? `${this.date} ${this.day.players}` : this.date; $('card').hidden = $('bye').hidden = true; this.k = 0; this.behind = []; this.scene.room(tall ? 0.085 : 0.1, 0); this.put(streetAt(this.night, 0)); const { level } = this.street; this.at(level.sol, level.sol, 1); this.st.dead = false; this.beat = false; this.show('intro'); this.hud(); this.lights();
     say('say', 'Drag the boxes. When no wire touches another, the light comes back.');
   }
   /** Every box somewhere on its way from one place to another. */
   at(from, to, k) { from.forEach((p, i) => { const n = this.street.first + i; this.street.pos[n][0] = p[0] + (to[i][0] - p[0]) * k; this.street.pos[n][1] = p[1] + (to[i][1] - p[1]) * k - Math.sin(k * Math.PI) * 50; }); this.street.check(); }
   work() { this.show('work'); this.st.dead = false; this.prev = { hits: new Map(this.street.hits.map((q) => [q.key, q])), lit: this.street.lit.slice() }; this.shift.lit(this.street.lit.filter(Boolean).length); this.lights(); this.hud(); if (this.k < 2 && (!HOME || this.day.players < 2)) $('say').classList.add('show'); if (this.early) { const e = this.early; this.early = null; this.press(e); } }
   finishStreet() {
-    if (!this.shift.finish()) return; this.st.drag = this.st.near = this.st.hint = -1; this.slid = false; this.sound.sfx('cheer'); $('say').classList.remove('show'); this.show('walk'); this.hud();
+    if (!this.shift.finish()) return; if (HOME) this.extra(); this.st.drag = this.st.near = this.st.hint = -1; this.slid = false; this.sound.sfx('cheer'); $('say').classList.remove('show'); this.show('walk'); this.hud();
     this.street.wins.forEach((q) => { this.scene.burst(q.at[0], q.at[1], 12, '#ffd76a', 260); }); this.behind = [...this.behind, ...this.street.wins.map((q) => q.who)].slice(-CHOIR); this.next = streetAt(this.night, this.k + 1);
+  }
+  /** At home: what the neighbours and the spare fuse add to a finished street. */
+  extra() {
+    const { kin, fuse } = this.depot.lv; const { shift } = this; const [x, y] = this.street.pos[0]; if (kin) { shift.bank += kin; this.pops.push({ x, y: y - 40, t: -0.15, text: `+${kin}` }); }
+    if (fuse) { shift.left = Math.min(shift.total, shift.left + fuse); const e = $('back'); e.textContent = `+${fuse} s`; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); }
   }
   /** The finished street moves out on the left while the next one comes in from the right. */
   slide() {
@@ -68,6 +80,7 @@ class Booth {
     this.drop(); this.sound.sfx('cheer'); $('say').classList.remove('show'); this.shout('Morning!'); this.result = this.shift.result(); this.show('over'); this.hud(); this.clearPast();
   }
   card() {
+    if (HOME) { this.home(); return; }
     const r = this.result; const place = this.day.placeOf(r); const best = this.day.above(r); $('call').classList.remove('show');
     const first = !this.day.players; say('kicker', !r.homes ? 'The wires won this time' : first ? 'First on duty today' : place === 1 ? 'The best shift of the day!' : `${nth(place)} best shift today`); say('total', r.homes); say('unit', r.homes === 1 ? 'home lit' : 'homes lit');
     if (HOME) { const top = this.day.board[0]; say('kicker', !r.homes ? 'The wires won this time' : first ? 'Your first shift' : place === 1 ? 'Your best shift so far!' : `Your ${nth(place)} best shift`); say('where', !top ? 'This is the number to beat.' : place === 1 ? `Before: ${homes(top.homes)}.` : `Your best: ${homes(top.homes)}.`); } else say('where', best ? `${best.name} is next: ${best.homes === r.homes ? 'the same homes, fewer moves' : `${homes(best.homes - r.homes)} more`}.` : first ? 'This is the number to beat.' : `${this.day.board[0].name} had ${homes(this.day.board[0].homes)}.`);
@@ -77,6 +90,19 @@ class Booth {
   save() {
     if (this.phase !== 'card') return; $('card').hidden = true; const from = this.day.homes; const name = clean(this.letters); this.day.add(name, this.result); const n = this.result.homes; this.own = [from % TOWN, (from % TOWN) + n]; this.shown = false; this.full = n > 0 && this.day.homes % TOWN < n;
     this.show('bye'); this.town.look(...this.own); this.town.set(from % TOWN, 0, true); this.sound.sfx('cheer'); const b = $('bye'); b.firstElementChild.textContent = n ? `${name} lit ${homes(n)}` : 'Tomorrow, then'; b.lastElementChild.textContent = this.full ? 'The whole town has light! The next one is already waiting.' : this.townLine(); if (HOME) b.firstElementChild.textContent = n ? `+${homes(n)}` : 'Tomorrow, then'; b.hidden = false; this.behind = []; this.wall();
+  }
+  /** At home a shift ends in the town, and the depot is open. */
+  home() {
+    const r = this.result; const from = this.day.homes; const best = this.day.board[0]?.homes ?? 0; $('call').classList.remove('show'); this.day.add('YOU', r); const n = r.homes; const wage = this.depot.earn(n); this.own = [from % TOWN, (from % TOWN) + n]; this.shown = false; this.full = n > 0 && this.day.homes % TOWN < n; this.behind = [];
+    this.show('bye'); this.town.look(...this.own); this.town.set(from % TOWN, 0, true); this.sound.sfx('cheer'); const b = $('bye'); b.firstElementChild.textContent = n ? `+${homes(n)}` : 'Tomorrow, then'; const shifts = `${this.depot.shifts} ${this.depot.shifts === 1 ? 'shift' : 'shifts'}`;
+    b.lastElementChild.textContent = this.full ? `The whole town has light! It took you ${shifts}. The next town is waiting.` : `${this.townLine()}. ${!best ? '' : n > best ? 'Your best shift so far!' : `Your best shift: ${best}.`}`; b.hidden = false; $('depot').hidden = false; this.wage = wage; this.shelf();
+  }
+  /** The shelf of the depot: six things to buy. */
+  goods() {
+    $('goods').replaceChildren(...GOODS.map((g) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.id = g.id; b.append(...['b', 'span', 'i'].map((t) => document.createElement(t)), drawing(ART[g.id])); b.onclick = () => { this.alive = seconds(); if (this.depot.buy(g.id)) { this.sound.sfx('on', { k: this.depot.lv[g.id] + 2 }); this.shelf(); b.classList.remove('got'); void b.offsetWidth; b.classList.add('got'); } else this.sound.sfx('off'); }; return b; }));
+  }
+  shelf() {
+    const { depot } = this; say('purse', depot.coins.toLocaleString('en')); say('wage', this.wage ? `+${this.wage.toLocaleString('en')} for this shift` : ''); for (const b of $('goods').children) { const g = GOODS.find((q) => q.id === b.dataset.id); const n = depot.lv[g.id]; const top = n >= g.max; const [name, text, price] = b.children; name.textContent = g.name; text.textContent = g.text(Math.min(n + 1, g.max)); price.textContent = top ? 'Done' : depot.price(g.id).toLocaleString('en'); b.classList.toggle('can', depot.can(g.id)); b.classList.toggle('top', top); b.style.setProperty('--n', n / g.max); b.setAttribute('aria-label', `${g.name}, step ${n} of ${g.max}. ${text.textContent}. ${top ? 'Complete' : `Costs ${price.textContent}`}`); }
   }
   townLine() { const { day } = this; if (!day.homes) return `The town is dark. ${TOWN.toLocaleString('en')} homes are waiting.`; const full = Math.floor(day.homes / TOWN); return `${(day.homes % TOWN).toLocaleString('en')} of ${TOWN.toLocaleString('en')} homes in the ${full ? `${nth(full + 1)} ` : ''}town have light`; }
 
@@ -128,7 +154,7 @@ class Booth {
   // ---- time
   frame() { const now = seconds(); const dt = Math.min(0.05, Math.max(0, now - this.last)); const real = Math.max(0, now - this.last); this.last = now; if (!window.__hold) this.step(dt, Math.min(real, 1)); requestAnimationFrame(() => this.frame()); }
   step(dt, real = dt) {
-    const { st, sound, scene, shift } = this; const now = seconds(); st.dt = dt; st.time += dt; this.clock += dt; sound.tick(); st.beat = sound.beat(st.time); st.flash = Math.max(0, st.flash - dt * 3); const idle = now - this.alive; const p = this.phase; const what = shift?.tick(real);
+    const { st, sound, scene, shift } = this; const now = seconds(); st.dt = dt; st.time += dt; this.clock += dt; sound.tick(); st.beat = sound.beat(st.time); st.flash = Math.max(0, st.flash - dt * 3); if (this.phase === 'work') st.help = Math.max(0, (st.help || 0) - dt * 1.1); const idle = now - this.alive; const p = this.phase; const what = shift?.tick(real);
     if (p === 'attract') this.demoStep(dt);
     else if (p === 'intro') this.introStep();
     else if (p === 'work') { st.dawn = (1 - shift.left / shift.total) ** 2 * 0.75; st.stars = 1 - st.dawn; this.hud(); if (what === 'over') this.over(); else if (idle > IDLE.work) this.attract(); else { if (this.k < 2 && idle > 2.2 && st.drag < 0) st.hint = this.street.knot(); else if (idle > 7 && st.drag < 0) st.hint = this.street.knot(); if (this.k < 2 && this.gone > 60) $('say').classList.toggle('show', idle > 3); } } else if (p === 'walk') {
@@ -137,7 +163,7 @@ class Booth {
     } else if (p === 'over') { st.dawn = Math.min(1, st.dawn + dt * 0.4); if (this.clock > 1.9) this.card(); } else if (p === 'card') { if (idle > IDLE.card) this.save(); } else if (p === 'bye') { const n = this.own[1] - this.own[0]; if (this.clock > 0.7 && !this.shown) { this.shown = true; this.town.set(this.own[0], n); } else if (this.shown && this.town.maybe && !this.town.pops.length) this.town.set(this.own[1]); if (this.clock > (HOME ? 60 : 5.5 + Math.min(2.5, (this.own[1] - this.own[0]) * 0.05))) this.attract(); }
     if (now - this.told > 0.1 && (this.phase === 'work' || this.phase === 'walk')) { this.told = now; this.tell(); }
     const gear = this.hold.tick(now); $('gear').style.setProperty('--progress', `${gear * 100}%`); if (gear === 1) { this.hold.release(); this.served = now; $('booth').showModal(); } else if ($('booth').open && now - this.served > IDLE.booth) $('booth').close(); // nobody stands behind settings that were left open
-    if (this.phase === 'bye') this.town.draw(dt, { blocks: this.full ? [{ name: this.day.rows().pop()[0], from: this.own[0], homes: this.own[1] - this.own[0] }] : HOME ? [] : this.day.blocks, own: this.own, party: this.full }); else { scene.draw(st); this.extras(dt); }
+    if (this.phase === 'bye') this.town.draw(dt, { blocks: this.full && !HOME ? [{ name: this.day.rows().pop()[0], from: this.own[0], homes: this.own[1] - this.own[0] }] : HOME ? [] : this.day.blocks, own: this.own, party: this.full }); else { scene.draw(st); this.extras(dt); }
   }
   introStep() { // the street as it was a minute ago, then the click
     const { st } = this; const level = this.street.level; if (!st.dead && this.clock > INTRO.lit) { st.dead = true; st.flash = 0.35; this.sound.sfx('gone'); this.shout('Current gone!'); this.lights(); }
@@ -152,7 +178,7 @@ class Booth {
   tangled(i) { const n = this.street.first + i; return this.street.edges.reduce((s, [a, b], e) => s + (this.street.bad[e] && (a === n || b === n) ? 1 : 0), 0); }
   /** A plus one over every home that gets light, and the hand of the demo. */
   extras(dt) {
-    const { c } = this.scene; this.scene.world(c); this.pops = this.pops.filter((q) => (q.t += dt) < 0.9); c.textAlign = 'center'; c.lineJoin = 'round'; for (const q of this.pops) { const k = q.t / 0.9; c.globalAlpha = 1 - k ** 3; c.font = `400 ${46 * Math.min(1, 0.5 + q.t * 5)}px Shrikhand, serif`; c.lineWidth = 9; c.strokeStyle = '#7d1f2c'; c.strokeText('+1', q.x, q.y - k * 46); c.fillStyle = '#ffd257'; c.fillText('+1', q.x, q.y - k * 46); }
+    const { c } = this.scene; this.scene.world(c); this.pops = this.pops.filter((q) => (q.t += dt) < 0.9); c.textAlign = 'center'; c.lineJoin = 'round'; for (const q of this.pops) { if (q.t < 0) continue; const k = q.t / 0.9; c.globalAlpha = 1 - k ** 3; c.font = `400 ${46 * Math.min(1, 0.5 + q.t * 5)}px Shrikhand, serif`; c.lineWidth = 9; c.strokeStyle = '#7d1f2c'; const w = q.text || '+1'; c.strokeText(w, q.x, q.y - k * 46); c.fillStyle = q.text ? '#8fe8c0' : '#ffd257'; c.fillText(w, q.x, q.y - k * 46); }
     if (this.phase === 'attract' && this.st.drag >= 0) { const [x, y] = this.street.pos[this.st.drag]; c.globalAlpha = 0.95; c.save(); c.translate(x + 6, y + 8); c.scale(1.7, 1.7); c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 21); c.lineTo(5, 16.5); c.lineTo(8.6, 24.6); c.lineTo(12.4, 22.9); c.lineTo(8.9, 15); c.lineTo(15.4, 14.6); c.closePath(); c.fillStyle = '#fff'; c.strokeStyle = '#1a1030'; c.lineWidth = 2; c.fill(); c.stroke(); c.restore(); } c.globalAlpha = 1;
   }
 }
@@ -176,7 +202,7 @@ async function boot() {
   if (document.fonts) await Promise.race([Promise.all(['20px Shrikhand', '600 20px Mukta', '700 20px Mukta'].map((f) => document.fonts.load(f))), new Promise((r) => { setTimeout(r, 1500); })]).catch(() => {});
   const game = isBoard ? new Board() : new Booth();
   addEventListener('resize', () => { if (!isBoard && upright() !== tall) { frame(upright()); game.attract(); } game.scene?.resize(); game.town.resize(); }); // a phone that is turned gets the other street if (!isBoard) game.town.resize();
-  if (HOME) { say('pitch', 'The power is out. How many homes can you light in a minute?'); $('next').hidden = false; $('next').onclick = () => { if (game.phase === 'bye') game.begin(); }; const gear = $('gear'); gear.textContent = '♪'; gear.setAttribute('aria-label', 'Sound'); gear.setAttribute('aria-pressed', 'true'); gear.onclick = () => { game.sound.unlock(); game.sound.set({ on: !game.sound.on }); gear.setAttribute('aria-pressed', String(game.sound.on)); }; }
+  if (HOME) { $('next').onclick = () => { if (game.phase === 'bye') game.begin(); }; const gear = $('gear'); gear.textContent = '♪'; gear.setAttribute('aria-label', 'Sound'); gear.setAttribute('aria-pressed', 'true'); gear.onclick = () => { game.sound.unlock(); game.sound.set({ on: !game.sound.on }); gear.setAttribute('aria-pressed', String(game.sound.on)); }; }
   if (!isBoard) {
     const cv = $('street'); cv.addEventListener('pointerdown', (e) => { e.preventDefault(); game.press(e); }); cv.addEventListener('pointermove', (e) => game.move(e)); cv.addEventListener('pointerup', (e) => game.drop(e)); cv.addEventListener('pointercancel', (e) => game.drop(e)); cv.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('keydown', (e) => { if (game.phase !== 'card' || HOME) return; if (/^[a-z]$/i.test(e.key)) game.letter(e.key.toUpperCase()); else if (e.key === 'Backspace') game.rub(); else if (e.key === 'Enter' && document.activeElement !== $('save')) game.save(); });

@@ -40,7 +40,7 @@ At the end of the day, **Save today's shifts as a file** writes a CSV. Three ini
 
 ## At home
 
-The same game has a second edition for one player with a phone, `dist/home/index.html`: a shift takes one minute, there is no queue and no list, and the town keeps the light of every shift you play. Held upright, both editions build streets of their own: three houses side by side with taller floors, and the whole sky above them for the wires.
+The same game has a second edition for one player with a phone, `dist/home/index.html`: a shift takes one minute, there is no queue and no list, and the town keeps the light of every shift you play. Every home pays a wage, and the depot sells six things for it: overtime, better pay, a helper who puts the first boxes right, rubber tape for wires that may touch, a fuse that gives back a second for every street, and more homes in every street. Held upright, both editions build streets of their own: three houses side by side with taller floors, and the whole sky above them for the wires.
 
 ## Code
 
